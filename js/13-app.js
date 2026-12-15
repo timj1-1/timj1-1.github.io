@@ -63,4 +63,6 @@ renderAll();
 show(location.hash.slice(1));
 initStore();
 /* app installable : mode hors ligne (pas dans claude.ai ni en local) */
-if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})});
+/* une nouvelle version vient de prendre la main : on recharge une fois pour l'utiliser tout de suite */
+if('serviceWorker' in navigator&&navigator.serviceWorker.controller){let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl)return;rl=true;location.reload()})}
