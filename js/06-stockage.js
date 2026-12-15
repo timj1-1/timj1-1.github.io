@@ -178,7 +178,11 @@ function initFirebase(){
    applyDocs(snap.docs);saveLocal();
    if(!fromCache)setStatus('db');
    if(JSON.stringify([S.cfg,S.bal,S.todo,S.free])!==before)scheduleRender();
-  },()=>setStatus('err'));
+  },e=>{
+   setStatus('err');
+   /* compte Google non autorisé par les règles de sécurité : on le dit clairement et on le déconnecte */
+   if(e&&e.code==='permission-denied'){S.authErr="Ce compte Google ("+(user.email||'')+") n'a pas accès à OptiFi. Reconnecte-toi avec le bon compte.";notify(S.authErr,true);fbAuth.signOut()}
+  });
   renderAccount();
  });
 }
