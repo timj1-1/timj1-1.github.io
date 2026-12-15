@@ -1,7 +1,7 @@
 /* Mode hors ligne : les fichiers de l'app sont gardés en cache.
    On sert le cache tout de suite puis on le met à jour en arrière-plan : une nouvelle version
    publiée arrive à l'ouverture suivante. Changer VERSION force un nouveau cache complet. */
-const VERSION='v1';
+const VERSION='v2';
 const CACHE='optifi-'+VERSION;
 const FILES=['./','index.html','css/styles.css','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-180.png','icons/icon-32.png',
  'js/01-base.js','js/02-donnees.js','js/03-calculs.js','js/04-demarches.js','js/05-dom.js','js/06-stockage.js','js/07-accueil.js',

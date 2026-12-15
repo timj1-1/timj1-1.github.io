@@ -160,7 +160,7 @@ function initFirebase(){
  fbAuth=firebase.auth();
  const db=firebase.firestore();
  try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
- fbAuth.getRedirectResult().catch(e=>{S.authErr=authMsg(e);renderAccount()});
+ fbAuth.getRedirectResult().then(r=>{if(r&&r.user)notify('Connecté : '+(r.user.email||''))}).catch(e=>{S.authErr=authMsg(e)||'La connexion a échoué.';notify(S.authErr,true);renderAccount()});
  fbAuth.onAuthStateChanged(user=>{
   if(fbUnsub){fbUnsub();fbUnsub=null}
   S.user=user?{email:user.email||'',name:user.displayName||''}:null;
@@ -182,15 +182,25 @@ function initFirebase(){
   renderAccount();
  });
 }
+/* Connexion par redirection (la page part chez Google puis revient) : plus fiable que la fenêtre popup,
+   qui est souvent bloquée ou ratée, surtout sur iPhone et dans l'app installée. */
+let signing=false;
 async function signIn(){
- if(!fbAuth)return;
+ if(!fbAuth||signing)return;
+ signing=true;S.authErr='';
+ const btn=$('acct-btn'),old=btn.textContent;btn.disabled=true;btn.textContent='Connexion…';
+ notify('Ouverture de la page Google…');
  const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
- S.authErr='';
- try{if(standalone()||isIOS())await fbAuth.signInWithRedirect(p);else await fbAuth.signInWithPopup(p)}
- catch(e){
-  if(e&&/popup-blocked|operation-not-supported/.test(e.code||'')){try{await fbAuth.signInWithRedirect(p);return}catch(x){e=x}}
-  S.authErr=authMsg(e);renderAccount();
- }
+ try{await fbAuth.signInWithRedirect(p)}
+ catch(e){S.authErr=authMsg(e)||'La connexion a échoué.';notify(S.authErr,true);renderAccount();signing=false;btn.disabled=false;btn.textContent=old}
+}
+/* petit message visible quel que soit l'onglet */
+let toastT=null;
+function notify(t,bad){
+ let el=$('toast');
+ if(!el){el=h('div',{id:'toast',class:'toast',role:'status','aria-live':'polite'});document.body.append(el)}
+ el.textContent=t;el.classList.toggle('bad',!!bad);el.classList.add('on');
+ clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),bad?8000:5000);
 }
 function signOutFb(){if(fbAuth)fbAuth.signOut()}
 /* bouton « Se connecter » de l'en-tête, et section Compte des Réglages si elle est affichée */
