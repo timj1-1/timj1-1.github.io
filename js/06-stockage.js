@@ -1,0 +1,200 @@
+/* Persistance : base data/users/<id>, localStorage, synchro */
+'use strict';
+/* ---------- persistance ---------- */
+const LS='suivi-budget-v1';
+let col=null;
+function setStatus(s){
+ const el=$('status');el.dataset.s=s;
+ el.textContent={db:'Synchronisé',out:'Non connecté',local:'Enregistré sur cet appareil',err:"Erreur d'enregistrement",slow:'Connexion lente',load:'Chargement'}[s]||'';
+}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({cfg:S.cfg,bal:S.bal,todo:S.todo,free:S.free}))}catch(e){}}
+function loadLocal(){
+ try{
+  const o=JSON.parse(localStorage.getItem(LS)||'null');if(!o)return;
+  S.cfg=mergeCfg(o.cfg);S.bal=cleanBal(o.bal);
+  S.todo=o.todo&&typeof o.todo==='object'?o.todo:{};S.free=o.free&&typeof o.free==='object'?o.free:{};
+ }catch(e){}
+}
+const chains={},pending={};
+/* Tant qu'une écriture locale n'est pas confirmée (plus un court délai), la synchro ne doit pas la remplacer
+   par une ancienne version : sinon une case décochée ou un scénario désactivé reviendrait tout seul. */
+const hold=id=>{pending[id]=(pending[id]||0)+1};
+const release=id=>setTimeout(()=>{pending[id]=Math.max(0,(pending[id]||0)-1)},1500);
+function put(id,obj){
+ if(!col||fbAuth)saveLocal();
+ if(!col)return;
+ hold(id);
+ chains[id]=(chains[id]||Promise.resolve()).then(()=>col.doc(id).set(obj)).then(()=>setStatus('db'),()=>setStatus('err')).then(()=>release(id));
+}
+let cfgT=null;
+function flushCfg(){if(cfgT){clearTimeout(cfgT);cfgT=null;put('cfg',{cfg:JSON.parse(JSON.stringify(S.cfg)),updated:Date.now()});release('cfg')}}
+function saveCfg(){if(!col||fbAuth)saveLocal();if(!col)return;if(!cfgT)hold('cfg');clearTimeout(cfgT);cfgT=setTimeout(flushCfg,350)}
+window.addEventListener('pagehide',flushCfg);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushCfg()});
+function applyDocs(docs){
+ const bal=[],todo={};let free={},cfg=null;
+ docs.forEach(d=>{
+  const id=d.id,x=d.data();if(!x)return;
+  if(id==='cfg')cfg=x.cfg;
+  else if(id==='free')free=Object.assign({},x.done||{});
+  else if(id.startsWith('bal_'))bal.push(Object.assign({date:id.slice(4)},x));
+  else if(id.startsWith('todo_'))todo[x.ym||id.slice(5)]=Object.assign({},x.done||{});
+ });
+ const busy=id=>(pending[id]||0)>0;
+ /* on garde la version locale de tout ce qui est en cours d'écriture */
+ Object.keys(S.todo).forEach(ym=>{if(busy('todo_'+ym))todo[ym]=S.todo[ym]});
+ const keepBal=S.bal.filter(b=>busy('bal_'+b.date)),balOk=bal.filter(b=>!busy('bal_'+(b.date)));
+ S.bal=cleanBal(balOk.concat(keepBal));S.todo=todo;
+ if(!busy('free'))S.free=free;
+ /* on ne remplace l'objet que s'il a changé : les boutons affichés gardent une référence vers lui */
+ if(!busy('cfg')){const nc=mergeCfg(cfg);if(JSON.stringify(nc)!==JSON.stringify(S.cfg))S.cfg=nc}
+}
+async function initStore(){
+ const timer=setTimeout(()=>setStatus('slow'),10000);
+ const fallback=()=>{clearTimeout(timer);if(fbOn()){initFirebase();return}col=null;loadLocal();setStatus('local');renderAll()};
+ try{
+  if(typeof claude==='undefined'||!claude||!claude.use)throw new Error('absent');
+  const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+  if(!db||!user)throw new Error('absent');
+  const id=await user.id();
+  if(!id)throw new Error('absent');
+  col=db.collection('data/users/'+id);
+  col.onSnapshot(snap=>{
+   if(snap.empty&&snap.metadata&&snap.metadata.fromCache)return;
+   clearTimeout(timer);
+   const before=JSON.stringify([S.cfg,S.bal,S.todo,S.free]);
+   applyDocs(snap.docs);
+   if(!snap.metadata||!snap.metadata.fromCache)setStatus('db');
+   if(JSON.stringify([S.cfg,S.bal,S.todo,S.free])!==before)scheduleRender();
+  },()=>fallback());
+ }catch(e){fallback()}
+}
+let deferred=false;
+const typing=()=>{const a=document.activeElement;return a&&a.tagName==='INPUT'&&a.type!=='checkbox'&&a.type!=='range'};
+function scheduleRender(){if(typing()||$('bal-dlg').open){deferred=true;return}renderAll()}
+document.addEventListener('focusout',()=>{if(deferred)setTimeout(()=>{if(deferred&&!typing()&&!$('bal-dlg').open){deferred=false;renderAll()}},0)});
+
+
+/* ---------- fichiers : téléchargement (rappels .ics, sauvegarde) ---------- */
+/* Dans claude.ai on passe par l'outil de téléchargement ; ailleurs (app installée) par un lien de téléchargement,
+   ou par la feuille de partage sur iPhone pour la sauvegarde (Enregistrer dans Fichiers, AirDrop). */
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+async function saveFile(filename,text,mime,share){
+ let dl=null;try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}
+ if(dl){try{await dl.save({filename,data:text});return 'ok'}catch(e){return e&&e.code==='declined'?'declined':'err'}}
+ try{
+  if(share&&isIOS()&&typeof File!=='undefined'&&navigator.canShare){
+   const f=new File([text],filename,{type:mime});
+   if(navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:filename});return 'ok'}catch(e){return e&&e.name==='AbortError'?'declined':'err'}}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=filename;a.rel='noopener';
+  document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return 'ok';
+ }catch(e){return 'err'}
+}
+
+/* ---------- sauvegarde complète dans un fichier ---------- */
+const BK_KEY='suivi-derniere-sauvegarde';
+const lastBackup=()=>{try{return localStorage.getItem(BK_KEY)||''}catch(e){return ''}};
+async function exportBackup(msg){
+ const o={app:'suivi-budget',v:1,exported:new Date().toISOString(),data:{cfg:S.cfg,bal:S.bal,todo:S.todo,free:S.free}};
+ const r=await saveFile('epargne-sauvegarde-'+todayISO()+'.json',JSON.stringify(o,null,1),'application/json',true);
+ if(r==='ok'){try{localStorage.setItem(BK_KEY,todayISO())}catch(e){}msg.textContent='Sauvegarde créée. Garde-la dans Fichiers (iCloud) ou envoie-la sur ton autre appareil.'}
+ else if(r==='err')msg.textContent="La sauvegarde n'a pas pu être enregistrée.";
+ return r;
+}
+function readBackup(file){
+ return new Promise(res=>{
+  const fr=new FileReader();
+  fr.onload=()=>{try{const o=JSON.parse(fr.result),d=o&&o.app==='suivi-budget'&&o.data;res(d&&d.cfg&&typeof d.cfg==='object'?{when:o.exported||'',d}:null)}catch(e){res(null)}};
+  fr.onerror=()=>res(null);fr.readAsText(file);
+ });
+}
+function applyBackup(d){
+ S.cfg=mergeCfg(d.cfg);S.bal=cleanBal(Array.isArray(d.bal)?d.bal:[]);
+ S.todo=d.todo&&typeof d.todo==='object'?d.todo:{};S.free=d.free&&typeof d.free==='object'?d.free:{};
+ if(!col){saveLocal();return}
+ put('cfg',{cfg:clone(S.cfg),updated:Date.now()});put('free',{done:Object.assign({},S.free)});
+ S.bal.forEach(b=>put('bal_'+b.date,b));Object.keys(S.todo).forEach(ym=>put('todo_'+ym,{ym,done:Object.assign({},S.todo[ym])}));
+}
+/* Demande au navigateur de ne pas effacer les données de l'app quand il manque de place. */
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
+
+/* ---------- code d'accès (empreinte du code, sur cet appareil ; l'écran de verrouillage est dans 14-verrou.js) ---------- */
+const PIN_KEY='optifi-pin';
+const pinStored=()=>{try{return JSON.parse(localStorage.getItem(PIN_KEY)||'null')}catch(e){return null}};
+async function pinHash(pin,salt){
+ const data=new TextEncoder().encode(salt+':'+pin);
+ if(window.crypto&&crypto.subtle){const b=await crypto.subtle.digest('SHA-256',data);return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('')}
+ let h=0;for(const x of data)h=(h*31+x)>>>0;return 'x'+h.toString(16);
+}
+async function setPin(pin){const salt=Math.random().toString(36).slice(2);localStorage.setItem(PIN_KEY,JSON.stringify({salt,hash:await pinHash(pin,salt)}))}
+function clearPin(){try{localStorage.removeItem(PIN_KEY)}catch(e){}}
+
+/* ---------- Firebase : connexion Google et synchro entre appareils (app installée, hors claude.ai) ----------
+   Mêmes documents que dans claude.ai (cfg, free, bal_<date>, todo_<mois>), rangés dans users/<uid>/data.
+   La clé ci-dessous est publique par nature : ce sont les règles de sécurité de Firestore qui protègent les données. */
+/* authDomain = l'adresse de l'app : les pages de connexion (/__/auth/) sont copiées sur le site au déploiement,
+   pour que la connexion Google marche aussi dans l'app installée sur iPhone. */
+const FB_CONFIG={
+ apiKey:'AIzaSyCli6jOMPqFog8xVUn-RUcY0yAjweqoSEY',
+ authDomain:location.hostname==='timj1-1.github.io'?'timj1-1.github.io':'optifi-f6679.firebaseapp.com',
+ projectId:'optifi-f6679',
+ storageBucket:'optifi-f6679.firebasestorage.app',
+ messagingSenderId:'213097605936',
+ appId:'1:213097605936:web:0f7781d1b789197cb3f6f5'
+};
+let fbAuth=null,fbUnsub=null;
+const fbOn=()=>!window.claude&&!!FB_CONFIG&&typeof firebase!=='undefined';
+const standalone=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+const hasLocal=()=>{try{return !!localStorage.getItem(LS)}catch(e){return false}};
+function authMsg(e){
+ const c=e&&e.code||'';
+ if(/popup-closed|cancelled-popup|user-cancelled/.test(c))return '';
+ if(/network/.test(c))return 'Pas de connexion internet : réessaie plus tard.';
+ if(/unauthorized-domain/.test(c))return "Cette adresse n'est pas autorisée dans Firebase.";
+ return 'La connexion a échoué ('+(c||'erreur inconnue')+').';
+}
+function initFirebase(){
+ loadLocal();setStatus('out');renderAll();
+ firebase.initializeApp(FB_CONFIG);
+ fbAuth=firebase.auth();
+ const db=firebase.firestore();
+ try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
+ fbAuth.getRedirectResult().catch(e=>{S.authErr=authMsg(e);renderAccount()});
+ fbAuth.onAuthStateChanged(user=>{
+  if(fbUnsub){fbUnsub();fbUnsub=null}
+  S.user=user?{email:user.email||'',name:user.displayName||''}:null;
+  if(!user){col=null;setStatus('out');renderAccount();return}
+  S.authErr='';setStatus('load');
+  col=db.collection('users/'+user.uid+'/data');
+  let seeded=false;
+  fbUnsub=col.onSnapshot(snap=>{
+   const fromCache=!!(snap.metadata&&snap.metadata.fromCache);
+   if(snap.empty&&fromCache)return;
+   /* premier passage sur un compte vide : on y envoie ce qui est déjà sur cet appareil */
+   if(snap.empty&&!seeded){seeded=true;if(hasLocal())applyBackup({cfg:S.cfg,bal:S.bal,todo:S.todo,free:S.free});setStatus('db');return}
+   seeded=true;
+   const before=JSON.stringify([S.cfg,S.bal,S.todo,S.free]);
+   applyDocs(snap.docs);saveLocal();
+   if(!fromCache)setStatus('db');
+   if(JSON.stringify([S.cfg,S.bal,S.todo,S.free])!==before)scheduleRender();
+  },()=>setStatus('err'));
+  renderAccount();
+ });
+}
+async function signIn(){
+ if(!fbAuth)return;
+ const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+ S.authErr='';
+ try{if(standalone()||isIOS())await fbAuth.signInWithRedirect(p);else await fbAuth.signInWithPopup(p)}
+ catch(e){
+  if(e&&/popup-blocked|operation-not-supported/.test(e.code||'')){try{await fbAuth.signInWithRedirect(p);return}catch(x){e=x}}
+  S.authErr=authMsg(e);renderAccount();
+ }
+}
+function signOutFb(){if(fbAuth)fbAuth.signOut()}
+/* bouton « Se connecter » de l'en-tête, et section Compte des Réglages si elle est affichée */
+function renderAccount(){
+ const b=$('acct-btn');if(b)b.hidden=!(fbOn()&&!S.user);
+ if(S.view==='reglages'&&typeof renderReglages==='function')renderReglages();else if(S.dirty)S.dirty.reglages=true;
+}

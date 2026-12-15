@@ -1,0 +1,42 @@
+# Publie OptiFi sur GitHub Pages à chaque modification de la branche main.
+# Copie au passage les pages de connexion de Firebase (/__/auth/) sur le site,
+# pour que la connexion Google fonctionne dans l'app installée sur iPhone
+# (https://firebase.google.com/docs/auth/web/redirect-best-practices, option 4).
+name: Publier
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 4 * * 1' # chaque lundi : reprend les dernières pages de connexion
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copier les pages de connexion Firebase
+        run: |
+          set -euo pipefail
+          mkdir -p __/auth __/firebase
+          for f in handler handler.js experiments.js iframe iframe.js links links.js; do
+            curl -fsSL "https://optifi-f6679.firebaseapp.com/__/auth/$f" -o "__/auth/$f"
+          done
+          printf '%s' '{"apiKey":"AIzaSyCli6jOMPqFog8xVUn-RUcY0yAjweqoSEY","authDomain":"timj1-1.github.io","projectId":"optifi-f6679","storageBucket":"optifi-f6679.firebasestorage.app","messagingSenderId":"213097605936","appId":"1:213097605936:web:0f7781d1b789197cb3f6f5"}' > __/firebase/init.json
+          # GitHub Pages sert /__/auth/handler à partir de handler.html (en HTML)
+          for f in handler iframe links; do mv "__/auth/$f" "__/auth/$f.html"; done
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4
