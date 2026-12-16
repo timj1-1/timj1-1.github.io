@@ -228,7 +228,7 @@ function sideCard(c,top){
   h('div',{class:'group-t',style:'margin-top:18px',text:'Revenus en plus'}),
   h('p',{class:'muted',style:'font-size:13.5px;margin-bottom:10px',text:'Freelance, revente, petits jobs… Tout part à l\'épargne. C\'est un scénario : ton plan ne change pas.'}),
   sourcesEditor(),res,
-  h('div',{class:'group-t',style:'margin-top:16px',text:'Ce que rapporte une source seule en 10 ans, avec '+pct1(c.rendement)+' % par an après inflation'}),
+  h('div',{class:'group-t',style:'margin-top:16px',text:'Ce que rapporte une source seule en 10 ans, avec '+rendTxt(c)}),
   h('div',{class:'hbars',style:'margin-top:6px'},vals.map(([a,v])=>h('div',null,h('div',{class:'hb-l'},h('span',{text:'+'+a+' € par mois'}),h('b',{text:'+'+money0(v)})),h('div',{class:'hb'},h('i',{style:'width:'+(v/mx*100)+'%;background:var(--c-side)'}))))),
   h('div',{class:'group-t',style:'margin-top:18px',text:'Des idées adaptées à ton profil'}),
   h('div',{class:'defs'},SIDE_IDEAS.map(([ic,a,t])=>h('div',{class:'def'},h('b',null,badge(ic,'--c-side','xs'),a),h('p',{style:'margin-top:6px',text:t})))),

@@ -12,10 +12,10 @@ function renderProjection(){
  const HZ=[[6,'6 mois'],[12,'1 an'],[24,'2 ans'],[36,'3 ans'],[60,'5 ans'],[120,'10 ans'],[180,'15 ans'],[240,'20 ans']];
  const hb=HZ.map(([n,t])=>{const b2=h('button',{type:'button','aria-pressed':String(S.horizon===n),text:t});b2.addEventListener('click',()=>{S.horizon=n;hb.forEach((x,i)=>x.setAttribute('aria-pressed',String(HZ[i][0]===n)));drawProjection(box,sum,bilan)});return b2});
  const hseg=h('div',{class:'seg hz',role:'group','aria-label':'Horizon de la prévision'},hb);
- const sw=h('input',{type:'checkbox',checked:S.showR,id:'sw-r'});
- sw.addEventListener('change',()=>{S.showR=sw.checked;saveUI();renderAll()});
+ const sw=h('input',{type:'checkbox',checked:S.infl,id:'sw-r'});
+ sw.addEventListener('change',()=>{S.infl=sw.checked;saveUI();renderAll()});
  g.append(cardId('courbe','c12',
-  chead('Ta prévision',c.rendement>0?h('label',{class:'switch',for:'sw-r'},sw,'Rendement de '+pct1(c.rendement)+' % après inflation'):null),
+  chead('Ta prévision',c.rendement>0?h('label',{class:'switch',for:'sw-r'},sw,'Après inflation · rendement '+pct1(rendUse(c))+' %'):null),
   scenChips(),hseg,sum,box,
   h('div',{class:'lg-line'},
    h('span',null,h('i',{style:'background:var(--c-matelas)'}),'Matelas'),
@@ -64,13 +64,13 @@ function renderProjection(){
  const mR=h('input',{type:'range',class:'range',min:'50',max:'1000',step:'10',value:String(S.ltM),'aria-label':'Versement mensuel sur le PEA'});
  const yR=h('input',{type:'range',class:'range',min:'5',max:'25',step:'1',value:String(S.ltY),'aria-label':"Nombre d'années"});
  const paintLT=()=>{
-  const r=Math.pow(1+c.rendement/100,1/12)-1,n=S.ltY*12;let v=0;for(let i=0;i<n;i++)v=v*(1+r)+S.ltM;
+  const r=Math.pow(1+rendUse(c)/100,1/12)-1,n=S.ltY*12;let v=0;for(let i=0;i<n;i++)v=v*(1+r)+S.ltM;
   const verse=S.ltM*n,mx=Math.max(v,verse);
   mV.textContent=money0(S.ltM)+' / mois';yV.textContent=S.ltY+' ans';
   const gains=Math.max(0,v-verse);
   bars.replaceChildren(
    h('div',null,h('div',{class:'hb-l'},h('span',{text:'Tu auras versé'}),h('b',{text:money0(verse)})),h('div',{class:'hb'},h('i',{style:'width:'+(verse/mx*100)+'%;background:var(--c-dep)'}))),
-   h('div',null,h('div',{class:'hb-l'},h('span',{text:'Valeur possible à '+pct1(c.rendement)+' % par an après inflation'}),h('b',{text:money0(v)})),h('div',{class:'hb'},h('i',{style:'width:'+(v/mx*100)+'%;background:linear-gradient(90deg,var(--c-matelas),var(--c-pea))'}))),
+   h('div',null,h('div',{class:'hb-l'},h('span',{text:'Valeur possible à '+rendTxt(c)}),h('b',{text:money0(v)})),h('div',{class:'hb'},h('i',{style:'width:'+(v/mx*100)+'%;background:linear-gradient(90deg,var(--c-matelas),var(--c-pea))'}))),
    h('p',{class:'hint',text:'Dont '+money0(gains)+' de gains, avec les intérêts composés : chaque mois, les gains déjà obtenus rapportent à leur tour.'})
   );
   ltNote.textContent='Une hypothèse, pas une promesse : les marchés montent et baissent, surtout sur quelques années. Par défaut, '+money0(dflt)+' par mois : ce qui partira au PEA une fois le matelas complet.';
@@ -94,7 +94,7 @@ function scenChips(){
   b.style.setProperty('--sc','var('+col+')');
   b.addEventListener('click',()=>{const cc=S.cfg,now=key==='sideOn'?cc.sideOn&&sideTotal(cc)>0:cc[key];if(key==='sideOn'&&!now&&!(sideTotal(cc)>0))cc.sources=[{nom:'Revenu à côté',montant:100,debut:ymAdd(refYm(),2),fin:''}];cc[key]=!now;if(!now)showScen(cc,SCEN.find(x=>x[1]===key)[0]);syncCible(cc);saveCfg();renderAll()});return b};
  return h('div',null,h('div',{class:'scen'},h('span',{class:'scen-l',text:'Projets :'}),
-  chip('enfantOn','user','Enfant à '+(ymParts(c.enfantDate)[0]-c.enfantNaissance)+' ans','--c-enfant'),
+  chip('enfantOn','user',enfantTitre(c,'Enfant'),'--c-enfant'),
   chip('maisonOn','home',c.maisonSeul?'Maison seul':'Maison à deux','--c-maison'),
   chip('sideOn','up','Revenus en plus'+(sideTotal(c)>0?' (+'+money0(sideTotal(c))+')':''),'--c-side'),
   chip('salOn','briefcase','Salaire à '+money0(c.salMontant)+' ('+ymShort(c.salDate)+')','--c-sal2'),
@@ -150,11 +150,11 @@ function maisonCard(c){
   ));
 }
 function enfantCard(c){
- const k=c.enfantCouts,pt=c.enfantPart/100,age=ymParts(c.enfantDate)[0]-c.enfantNaissance;
+ const k=c.enfantCouts,pt=c.enfantPart/100;
  const band=[['0 à 2 ans',k.b0,'couches, matériel, garde après aide de la CAF'],['3 à 5 ans',k.b3,'école maternelle, périscolaire'],['6 à 11 ans',k.b6,'école, activités, vacances'],['12 à 17 ans',k.b12,'collège, lycée, loisirs, téléphone']];
  const mx=Math.max(...band.map(b=>b[1]));
  const once=(ENFANT_NAISSANCE-(c.enfantAides?PRIME_NAISSANCE:0))*pt;
- return cardId('enfant-card','c12',chead('Ton enfant à '+age+' ans',h('span',{class:'pill acc',text:ymLabel(c.enfantDate)}),'user','--c-speciaux'),
+ return cardId('enfant-card','c12',chead(enfantTitre(c,'Ton enfant'),h('span',{class:'pill acc',text:ymLabel(c.enfantDate)}),'user','--c-speciaux'),
   h('p',{class:'sub',text:'Coût moyen d\'un enfant en France selon son âge, pour le foyer, et ta part ('+c.enfantPart+' %). Tu peux ajuster chaque montant dans Réglages.'}),
   h('div',{class:'hbars'},band.map(([a,v,t])=>h('div',null,h('div',{class:'hb-l'},h('span',null,h('b',{text:a}),' · '+t),h('b',{text:money0(v*pt)+' / mois pour toi'})),h('div',{class:'hb'},h('i',{style:'width:'+(v/mx*100)+'%;background:var(--c-speciaux)'}))))),
   h('ul',{class:'plain',style:'margin-top:14px'},
