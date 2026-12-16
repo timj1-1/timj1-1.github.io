@@ -15,9 +15,9 @@ function numField(label,get,set,unit,ico,col){
  inp.addEventListener('change',()=>{const v=Number(inp.value);if(inp.value===''||!isFinite(v)||v<0){inp.value=String(get());return}set(v);onCfg()});
  return h('label',{class:'fld',for:id},flabel(label,ico,col),h('span',{class:'inp'},inp,h('span',{class:'u',text:unit||'€'})));
 }
-function textField(label,get,set,ph){
+function textField(label,get,set,ph,max){
  const id='f'+(++fid);
- const inp=h('input',{type:'text',id,value:get(),placeholder:ph||'',maxLength:60,autocomplete:'off'});
+ const inp=h('input',{type:'text',id,value:get(),placeholder:ph||'',maxLength:max||60,autocomplete:'off'});
  inp.addEventListener('change',()=>{set(inp.value.trim());onCfg()});
  return h('label',{class:'fld wide',for:id},flabel(label,'pin','--muted'),inp);
 }
@@ -71,11 +71,11 @@ function refreshSums(){
  document.querySelectorAll('#v-reglages [data-sum-dep]').forEach(e=>{e.textContent=money(depTotal(S.cfg))});
 }
 function onCfg(){syncCible(S.cfg);saveCfg();renderAll('reglages');refreshSums()}
-S.secOpen=S.secOpen||{revenus:true,virements:true};
+if(!S.secOpen){try{S.secOpen=JSON.parse(localStorage.getItem('suivi-sec')||'{}')||{}}catch(e){S.secOpen={}}}
 function section(key,title,ico,col,right,...body){
  const d=h('details',{class:'card sec c12',id:'sec-'+key});
  if(S.secOpen[key])d.open=true;
- d.addEventListener('toggle',()=>{S.secOpen[key]=d.open});
+ d.addEventListener('toggle',()=>{S.secOpen[key]=d.open;try{localStorage.setItem('suivi-sec',JSON.stringify(S.secOpen))}catch(e){}});
  d.append(h('summary',null,badge(ico,col,'lg'),h('div',{class:'st'},h('h3',{text:title}),h('span',{'data-sum':key,text:SUMS[key](S.cfg)})),right||null,h('span',{class:'chev'},icon('chev'))),h('div',{class:'body'},...body));
  return d;
 }
@@ -289,7 +289,8 @@ function renderReglages(){
    textField('Banque (LEP, Livret A)',()=>(c.perso||{}).banque||'',v=>{setPerso('banque',v)},PERSO_DEF.banque),
    textField('Courtier du PEA',()=>(c.perso||{}).courtier||'',v=>{setPerso('courtier',v)},PERSO_DEF.courtier),
    textField('Ville de tes trajets en train',()=>(c.perso||{}).ville||'',v=>{setPerso('ville',v)},'ex. Lyon'),
-   monthField('Mois du choix de la participation',()=>(c.perso||{}).participation||'',v=>{setPerso('participation',v)})
+   monthField('Mois du choix de la participation',()=>(c.perso||{}).participation||'',v=>{setPerso('participation',v)}),
+   textField('Lien vers ton conseiller (bouton de l\'Accueil)',()=>(c.perso||{}).conseiller||'',v=>{setPerso('conseiller',/^https:\/\//.test(v)?v:'')},'https://…',300)
   )
  ));
  g.append(section('code',"Code d'accès",'lock','--accent',null,

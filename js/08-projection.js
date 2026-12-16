@@ -141,7 +141,9 @@ function maisonCard(c){
   h('div',{class:'defs'},D.map(([ic,a,v,t])=>h('div',{class:'def'},h('b',null,badge(ic,'--c-pea','xs'),a),h('div',{class:'v',style:'color:var(--c-pea)',text:v}),h('p',{text:t})))),
   h('ul',{class:'plain',style:'margin-top:14px'},
    h('li',null,h('span',{text:peaAge>=60?'Ton PEA aura '+Math.floor(peaAge/12)+' ans : tu retires l\'apport sans impôt sur les gains, seuls les prélèvements sociaux restent dus.':'Ton PEA n\'aura que '+Math.floor(peaAge/12)+' ans : un retrait avant 5 ans clôture le PEA et les gains sont imposés. Mieux vaut acheter après '+ymLabel(ymAdd(peaOuvert(c),60))+'.'})),
-   h('li',null,h('span',{text:effort<=35?'Ton taux d\'endettement passe sous la barre des 35 % : le dossier est finançable sur ce point.':'Ton taux d\'endettement dépasse 35 % : il faudra un salaire plus élevé, un apport plus gros ou un bien moins cher.'})),
+   h('li',null,h('span',{text:(()=>{const both=!c.maisonSeul&&c.maisonPart===50,ch=both?' chacun':'',s35=salPour35(c),p35=prixPour35(c,salMaison(c));
+    return effort<=35?'Ton taux d\'endettement passe sous la barre des 35 % : le dossier est finançable sur ce point. Marge : un bien jusqu\'à environ '+money0(p35)+' avec '+money0(salMaison(c))+' net'+ch+'.'
+     :'Ton taux d\'endettement dépasse 35 %. Pour ce bien à '+money0(M.prix)+', il faut environ '+money0(s35)+' net par mois'+ch+' (au lieu de '+money0(salMaison(c))+'). Avec '+money0(salMaison(c))+' net'+ch+', vise plutôt un bien d\'environ '+money0(p35)+'.'+(both?' Hypothèse : vous gagnez autant et payez chacun la moitié.':'')})()})),
    h('li',null,h('span',{text:'Dans les 2 ans avant l\'achat, l\'app met ton apport à l\'abri petit à petit : environ '+money0(M.apportPart/24)+' par mois vendus du PEA vers un livret (Livret A, LDDS). Un krach juste avant l\'achat ne peut plus te priver de ton apport. Cette part ne rapporte plus rien dans la projection.'})),
    h('li',null,h('span',{text:'Après l\'achat, l\'objectif du matelas suit tes nouvelles dépenses. Propriétaire, vise plutôt 6 mois de dépenses (Réglages, Matelas) : la chaudière ou la toiture ne préviennent pas.'})),
    h('li',null,h('span',{text:'Pas compté : le prêt à taux zéro (PTZ), possible selon le bien et la zone, qui réduirait la mensualité. '+(c.maisonSeul?'Hypothèse : tu achètes et rembourses seul.':'Hypothèse : tout est partagé selon ta part avec ton ou ta partenaire.')}))
@@ -166,6 +168,6 @@ const SIDE_IDEAS=[
  ['briefcase','Missions freelance dans ton domaine','Malt, Comet, ton réseau LinkedIn. Vérifie d\'abord ton contrat d\'apprentissage (clause d\'exclusivité) et parles-en à ton employeur.'],
  ['bag','Revendre ce que tu n\'utilises plus','Vêtements, électronique, meubles : sur Leboncoin ou Vinted.'],
  ['users','Tests utilisateurs et études rémunérées','Quelques dizaines d\'euros par session, depuis chez toi.'],
- ['coins','Parrainages et cashback','Banques en ligne, Trade Republic, cartes de cashback : ponctuel mais sans effort.'],
+ ['coins','Parrainages et cashback','Banques en ligne, courtiers, cartes de cashback : ponctuel mais sans effort.'],
  ['clock','Petits jobs du week-end','Baby-sitting, garde d\'animaux, aide aux devoirs.']
 ];

@@ -16,7 +16,7 @@ function monthPick(val,set,opt,lab){
 }
 const mpField=(label,val,set,opt,ic,col)=>h('div',{class:'fld'},flabel(label,ic,col),monthPick(val,set,opt,label));
 /* ---- Dépenses moyen terme : l'éditeur (Réglages) ---- */
-const DEP_IDEAS=[['Cadeaux de Noël',300,'12','speciaux',true],['Saint-Valentin',60,'02','speciaux',true],['Trains vers le Sud, été',170,'07','trains',true],['Train de Noël',90,'12','trains',true],['Voyage',800,null,'voyages',false]];
+const DEP_IDEAS=[['Cadeaux de Noël',300,'12','speciaux',true],['Saint-Valentin',60,'02','speciaux',true],['Train vers le Sud, juin',85,'06','trains',true],['Train vers le Sud, août',85,'08','trains',true],['Train de Noël',90,'12','trains',true],['Voyage',800,null,'voyages',false]];
 function depMTEditor(){
  const c=S.cfg,wrap=h('div',{class:'srcs'}),r0=refYm();
  const commit=()=>{saveCfg();renderAll();renderReglages()};
@@ -34,7 +34,7 @@ function depMTEditor(){
   const del=h('button',{type:'button',class:'icon-btn del','aria-label':'Supprimer cette dépense',text:'×'});
   del.addEventListener('click',()=>{L().splice(i,1);commit()});
   wrap.append(h('div',{class:'src dep'},
-   h('label',{class:'fld'},flabel('Dépense',envOf(x.env)[3],envOf(x.env)[2]),nm),
+   h('label',{class:'fld'},flabel('Dépense',envOf(x.env)[3],depCol(c,x)),nm),
    h('label',{class:'fld'},flabel('Budget'),h('span',{class:'inp'},mt,h('span',{class:'u',text:'€'}))),
    mpField(x.annuel?'Mois (1re fois)':'Mois',x.mois,v=>{L()[i].mois=v;commit()}),
    h('label',{class:'fld'},flabel('Payée par'),ev),
@@ -48,6 +48,19 @@ function depMTEditor(){
  return wrap;
 }
 /* ---- Moyen terme : les dépenses prévues, le Livret A, les objectifs datés ---- */
+const depCol=(c,x)=>'--c-d'+(Math.max(0,(c.depMT||[]).indexOf(x))%8);
+function mtFold(key,title,n,...body){
+ let open=false;try{open=localStorage.getItem('suivi-mtf-'+key)==='1'}catch(e){}
+ const d=h('details',{class:'mt-fold',open},h('summary',null,h('span',null,title+' ',h('span',{class:'n',text:'('+n+')'}))),...body);
+ d.addEventListener('toggle',()=>{try{localStorage.setItem('suivi-mtf-'+key,d.open?'1':'0')}catch(e){}});
+ return d;
+}
+function amtInput(x){
+ const inp=h('input',{type:'number',inputMode:'decimal',min:'0',step:'any',value:String(x.montant),'aria-label':'Budget de '+x.nom});
+ inp.addEventListener('change',()=>{const v=Number(inp.value);if(!isFinite(v)||v<0){inp.value=String(x.montant);return}
+  x.montant=v;saveCfg();const y=window.scrollY;renderAll();requestAnimationFrame(()=>window.scrollTo(0,y))});
+ return h('label',{class:'obj-amt',title:'Modifier le budget'},inp,h('span',{text:'€'}));
+}
 function mtHz(){if(!S.mtHz){let v=12;try{v=Number(localStorage.getItem('suivi-mt-hz'))||12}catch(e){}S.mtHz=v===24?24:12}return S.mtHz}
 function mtObjectifs(c,P,hz){
  const rows=P.rows.slice(0,hz),occ=[],now=Object.assign({},P.envStart),bal=Object.assign({},P.envStart);
@@ -59,10 +72,10 @@ function mtObjectifs(c,P,hz){
  });
  return occ;
 }
-function objRow(ic,col,nom,sub,a,nowV,cov,txt){
+function objRow(ic,col,nom,sub,a,nowV,cov,txt,opt){
  const pc=v=>Math.max(0,Math.min(100,v/Math.max(1,a)*100));
  return h('div',{class:'obj'},
-  h('div',{class:'obj-h'},badge(ic,col,'sm'),h('div',{class:'nm'},nom,h('small',{text:sub})),h('b',{text:money0(a)})),
+  h('div',{class:'obj-h'},badge(ic,col,'sm'),h('div',{class:'nm'},nom,h('small',{text:sub})),opt&&opt.amt?opt.amt:h('b',{text:money0(a)})),
   h('div',{class:'ob',role:'img','aria-label':Math.round(pc(cov))+' % couvert à temps, dont '+Math.round(pc(nowV))+' % déjà de côté'},
    h('i',{style:'width:'+pc(nowV)+'%;background:var('+col+')'}),h('i',{style:'width:'+(pc(cov)-pc(nowV))+'%;background:var('+col+');opacity:.38'})),
   h('p',{text:txt}));
@@ -80,12 +93,11 @@ function mtCard(c){
   kids.push(h('div',{class:'mt-empty'},h('p',{class:'muted',style:'margin:0;font-size:14px',text:'Aucune dépense prévue pour l\'instant. Ajoute tes voyages, Noël, la Saint-Valentin, les trains vers le Sud, avec le budget que tu imagines et le mois où ça tombe.'}),h('button',{type:'button',class:'btn small',text:'Ajouter mes dépenses',onclick:edit})));
  }
  kids.push(h('p',{class:'sub',style:'margin-top:12px',text:occ.length?money0(tot)+' de dépenses prévues d\'ici '+ymLabel(last.ym)+', pour '+money0(envTotal(c)*hz)+' versés sur tes enveloppes. Livret A en '+ymLabel(last.ym)+' : environ '+money0(last.livret)+'.':'Sans dépense prévue, le Livret A grossit de '+money0(envTotal(c))+' par mois : environ '+money0(last.livret)+' en '+ymLabel(last.ym)+'.'}));
- kids.push(box,h('div',{class:'lg-line'},ENV.map(([k,n,col])=>h('span',null,h('i',{style:'background:var('+col+')'}),n)),h('span',null,h('i',{style:'background:var(--accent)'}),'Livret A'),rows.some(r=>r.depMat>0.5)?h('span',null,h('i',{style:'background:var(--bad);width:8px;height:8px;border-radius:50%'}),'Enveloppe vide : pris sur le matelas'):null));
+ kids.push(box,h('div',{class:'lg-line'},(c.depMT||[]).filter(x=>rows.some(r=>depOcc(x,r.ym))).map(x=>h('span',null,h('i',{style:'background:var('+depCol(c,x)+')'}),x.nom)),h('span',null,h('i',{style:'background:var(--accent)'}),'Livret A'),rows.some(r=>r.depMat>0.5)?h('span',null,h('i',{style:'background:var(--bad);width:8px;height:8px;border-radius:50%'}),'Enveloppe vide : pris sur le matelas'):null));
  if(occ.length){
-  kids.push(h('div',{class:'mt-grp',text:'Tes objectifs datés'}));
-  kids.push(h('div',{class:'objs'},occ.map(o=>{const e=envOf(o.x.env),mois=o.i+1;
+  kids.push(mtFold('obj','Tes objectifs datés',occ.length,h('div',{class:'objs'},occ.map(o=>{const e=envOf(o.x.env),mois=o.i+1;
    const txt=o.manque<0.5?(o.now>=o.a-0.5?'Déjà de côté sur l\'enveloppe '+e[1]+'.':'Prêt à temps : '+(o.now>0.5?money0(o.now)+' déjà de côté, le reste':'tout')+' arrive avec tes virements vers l\'enveloppe '+e[1]+'.'):'Il manquera '+money0(o.manque)+', pris sur le matelas. Pour l\'éviter, ajoute environ '+money0(Math.ceil(o.manque/mois))+' par mois à l\'enveloppe '+e[1]+'.';
-   return objRow(e[3],e[2],o.x.nom,ymLabel(o.ym)+(o.x.annuel?' · chaque année':'')+' · '+e[1],o.a,o.now,o.cov,txt)})));
+   return objRow(e[3],depCol(c,o.x),o.x.nom,ymLabel(o.ym)+(o.x.annuel?' · chaque année':'')+' · '+e[1],o.a,o.now,o.cov,txt,{amt:amtInput(o.x)})}))));
  }
  /* gros projets : apport de la maison, mariage, locatif */
  const ks=activeScen(c),big=ks.filter(k=>['maison','mariage','locatif'].includes(k));
@@ -96,9 +108,9 @@ function mtCard(c){
   (PF.bigs||[]).forEach(b=>its.push({ym:b.ym,need:b.need,fromPea:b.fromPea,nom:b.kind==='mariage'?'Mariage ou PACS':'Apport du locatif',ic:b.kind==='mariage'?'heart':'bank',col:b.kind==='mariage'?'--c-mariage':'--c-loc'}));
   its.sort((a,b)=>a.ym<b.ym?-1:1);
   let peaNow=Math.max(0,current().pea);
-  if(its.length){kids.push(h('div',{class:'mt-grp',text:'Tes gros projets, payés par le PEA'}));
-   kids.push(h('div',{class:'objs'},its.map(o=>{const nw=Math.min(o.need,peaNow);peaNow-=nw;const man=o.need-o.fromPea;
-    return objRow(o.ic,o.col,o.nom,ymLabel(o.ym)+' · avec les projets cochés',o.need,nw,o.fromPea,man<0.5?(nw>0.5?money0(nw)+' déjà sur ton PEA, ':'')+'le PEA couvre tout à temps (sommes versées, sans compter le rendement).':'Il manquera '+money0(man)+' sur le PEA à cette date, pris sur le matelas.')})));}
+  if(its.length){
+   kids.push(mtFold('big','Tes gros projets, payés par le PEA',its.length,h('div',{class:'objs'},its.map(o=>{const nw=Math.min(o.need,peaNow);peaNow-=nw;const man=o.need-o.fromPea;
+    return objRow(o.ic,o.col,o.nom,ymLabel(o.ym)+' · avec les projets cochés',o.need,nw,o.fromPea,man<0.5?(nw>0.5?money0(nw)+' déjà sur ton PEA, ':'')+'le PEA couvre tout à temps (sommes versées, sans compter le rendement).':'Il manquera '+money0(man)+' sur le PEA à cette date, pris sur le matelas.')}))));}
  }
  kids.push(h('div',{style:'margin-top:14px'},h('button',{type:'button',class:'more',text:'Modifier mes dépenses prévues',onclick:edit})));
  S.drawMT=()=>drawMT(box,c,P,hz);
@@ -107,7 +119,7 @@ function mtCard(c){
 function drawMT(box,c,P,n){
  if(!box||!box.isConnected||!box.clientWidth)return;
  const rows=P.rows.slice(0,n),W=Math.floor(box.clientWidth),narrow=W<520,H=narrow?210:250,m={l:44,r:12,t:20,b:28};
- const deps=rows.map(r=>ENV.map(([k])=>depMTAt(c,r.ym,k)));
+ const DL=c.depMT||[],deps=rows.map(r=>DL.map(x=>depOcc(x,r.ym)?x.montant:0));
  let maxV=Math.max(250,P.start.livret,...rows.map(r=>r.livret),...deps.map(d=>d.reduce((a,b)=>a+b,0)))*1.12;
  const step=niceStep(maxV),top=Math.ceil(maxV/step)*step;
  const bw=(W-m.l-m.r)/n,X=i=>m.l+bw*(i+0.5),Y=v=>H-m.b-(H-m.t-m.b)*(clamp(v,0,top)/top);
@@ -115,12 +127,29 @@ function drawMT(box,c,P,n){
  for(let v=0;v<=top+0.1;v+=step){svg.append(sv('line',{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),class:'g'}));svg.append(svText({x:m.l-8,y:Y(v)+4,'text-anchor':'end',class:'t'},kfmt(v)))}
  const every=n<=12?(narrow?3:1):(narrow?6:3);
  rows.forEach((r,i)=>{if(i%every===0)svg.append(svText({x:X(i),y:H-8,'text-anchor':'middle',class:'t'},ymShort(r.ym)))});
- deps.forEach((d,i)=>{let y0=0;const tot=d.reduce((a,b)=>a+b,0);d.forEach((v,j)=>{if(v<=0)return;const y1=Y(y0+v),y2=Y(y0);svg.append(sv('rect',{x:X(i)-bw*0.3,y:y1,width:bw*0.6,height:Math.max(1,y2-y1),rx:3,style:'fill:var('+ENV[j][2]+');opacity:.85'}));y0+=v});
+ deps.forEach((d,i)=>{let y0=0;const tot=d.reduce((a,b)=>a+b,0);d.forEach((v,j)=>{if(v<=0)return;const y1=Y(y0+v),y2=Y(y0);svg.append(sv('rect',{x:X(i)-bw*0.3,y:y1,width:bw*0.6,height:Math.max(1,y2-y1),rx:3,style:'fill:var('+depCol(c,DL[j])+');opacity:.9'}));y0+=v});
   if(tot>0&&bw>30)svg.append(svText({x:X(i),y:Y(tot)-6,'text-anchor':'middle',class:'tt'},kfmt(tot)))});
  const pts=[[m.l,P.start.livret],...rows.map((r,i)=>[X(i),r.livret])];
  svg.append(sv('path',{d:pts.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+Y(q[1]).toFixed(1)).join(' '),fill:'none','stroke-width':2.5,'stroke-linejoin':'round',style:'stroke:var(--accent)'}));
  rows.forEach((r,i)=>{if(r.depMat>0.5)svg.append(sv('circle',{cx:X(i),cy:Y(0)-4,r:4,style:'fill:var(--bad)'}))});
- box.replaceChildren(svg);
+ /* toucher ou survoler : le détail du mois */
+ const guide=sv('line',{y1:m.t,y2:H-m.b,'stroke-width':1,style:'stroke:var(--muted);opacity:0'}),dot=sv('circle',{r:5,'stroke-width':2.5,style:'fill:var(--accent);stroke:var(--surface);opacity:0'});
+ const ov=sv('rect',{x:m.l,y:0,width:W-m.l-m.r,height:H,fill:'transparent'});svg.append(guide,dot,ov);
+ const tip=h('div',{class:'tip',hidden:true});
+ const showAt=ev=>{const rect=svg.getBoundingClientRect(),sx=W/rect.width,x=(ev.clientX-rect.left)*sx,i=clamp(Math.floor((x-m.l)/bw),0,n-1),r=rows[i],xi=X(i);
+  guide.setAttribute('x1',xi);guide.setAttribute('x2',xi);guide.style.opacity='.35';dot.setAttribute('cx',xi);dot.setAttribute('cy',Y(r.livret));dot.style.opacity='1';
+  const its=(c.depMT||[]).filter(x=>depOcc(x,r.ym));
+  const line=(a,b2,col)=>h('div',null,h('span',{class:'lab'},col?h('i',{class:'sw',style:'--sc:var('+col+')'}):null,a),h('strong',{text:b2}));
+  tip.replaceChildren(h('b',{style:'text-transform:none',text:cap1(ymLabel(r.ym))}),
+   ...its.map(x=>line(x.nom,'−'+money0(x.montant),depCol(c,x))),
+   its.length?null:h('div',null,h('span',{class:'lab',text:'Aucune dépense prévue'})),
+   line('Versé sur les enveloppes','+'+money0(envTotal(c))),
+   line('Livret A en fin de mois',money0(r.livret),'--accent'),
+   h('div',{class:'tip-why'},...ENV.map(([k,nm])=>h('p',{text:nm+' : '+money0(r.env[k])})),r.depMat>0.5?h('p',{style:'color:var(--bad)',text:'Enveloppe vide : '+money0(r.depMat)+' pris sur le matelas'}):null));
+  tip.hidden=false;const px=xi/sx,tw=tip.offsetWidth||180;tip.style.left=clamp(px+14+tw>rect.width?px-14-tw:px+14,0,Math.max(0,rect.width-tw))+'px'};
+ const hide=()=>{tip.hidden=true;guide.style.opacity='0';dot.style.opacity='0'};
+ ov.addEventListener('pointermove',showAt);ov.addEventListener('pointerdown',showAt);ov.addEventListener('pointerleave',hide);
+ box.replaceChildren(svg,tip);
 }
 function locCard(c){
  const L=locatif(c),E=endettement(c,c.locDate),P=forecast(c,0,Math.max(24,monthsBetween(c.debutPlan,c.locDate)+2),['locatif']),B=(P.bigs||[]).find(b=>b.kind==='locatif'),ok=!!B&&B.fromMat<0.5;

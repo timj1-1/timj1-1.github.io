@@ -10,7 +10,7 @@ function checklist(scope,items,ym){
  return h('div',null,items.map(it=>{
   const id='ck-'+scope+'-'+it.store+'-'+it.k,on=isDone(it,ym),sub=subOf(it,S.cfg);
   const cb=h('input',{type:'checkbox',id,checked:on});
-  const row=h('label',{class:'check'+(on?' done':''),for:id},cb,it.ic?badge(it.ic,it.col,'sm'):null,h('span',{class:'ct'},h('span',{class:'tt',text:it.txt}),sub?h('span',{class:'ts',text:sub}):null,it.gain?h('span',{class:'tag',text:it.gain}):null));
+  const row=h('label',{class:'check'+(on?' done':''),for:id},cb,it.ic?badge(it.ic,it.col,'sm'):null,h('span',{class:'ct'},h('span',{class:'tt',text:it.txt}),sub?h('span',{class:'ts',text:sub}):null,(()=>{const d=it.store==='free'&&typeof dueOf==='function'?dueOf(it,S.cfg):null;if(!d&&!it.gain)return null;const late=d&&!on&&d<todayISO(),[y,m,j]=d?d.split('-').map(Number):[];return h('span',{class:'tags'},d?h('span',{class:'tag due'+(late?' late':'')},(late?'En retard : avant le ':'Avant le ')+(j===1?'1er':j)+' '+MONTHS[m-1]+(String(y)!==todayISO().slice(0,4)?' '+y:'')):null,it.gain?h('span',{class:'tag',text:it.gain}):null)})()));
   cb.addEventListener('change',()=>{setDone(it,ym,cb.checked);renderAll();const n=$(id);if(n)n.focus({preventScroll:true})});
   return row;
  }));
@@ -91,7 +91,7 @@ function flowBlock(c,ym){
   h('div',{class:'group-t',text:'Sur '+money0(fl.revenus)+' de revenus en '+ymLabel(ym)}),
   flow,
   h('div',{class:'pcts'},pcItem('Dépenses',depV,'--c-dep'),pcItem('Épargne',fl.longTerme,full?'--c-pea':'--c-matelas'),envs.length?pcItem('Projets (Livret A)',fl.env,'--c-env1'):null,fl.libre>0.5?pcItem('Non réparti',fl.libre,'--faint'):null),
-  fl.libre<-0.5?h('p',{class:'pill bad',style:'margin-top:10px',text:'Tu répartis '+money0(-fl.libre)+' de plus que ce qui reste après les dépenses'}):null);
+  fl.libre<-0.5?h('p',{class:'pill bad',style:'margin-top:10px',text:'Tes virements prévus dépassent de '+money0(-fl.libre)+' ce qui reste après tes dépenses ('+money0(capacity(S.cfg))+') : ce mois-ci, ton compte courant finirait à −'+money0(-fl.libre)+'. Baisse un virement ou un budget dans Réglages.'}):null);
 }
 function monthCard(){
  const c=S.cfg,now=ymNow(),pre=now<c.debutPlan,ym=pre?c.debutPlan:now,sp=savingsPlan(c,ym),mois=MONTHS[ymParts(ym)[1]-1];
@@ -181,7 +181,7 @@ async function saveIcs(c,msg){
 
 /* ---------- rappels pour les démarches à venir ---------- */
 /* Les démarches sont rangées par mois : on place le rappel le 1er (le 15 pour « mi-mois »), jamais dans le passé. */
-function evDay(e){let d=e.ym+(/mi-mois/.test(e.txt)?'-15':'-01');const t=todayISO();return d<t?t:d}
+function evDay(e){if(e.day){const t=todayISO();return e.day<t?t:e.day}let d=e.ym+(/mi-mois/.test(e.txt)?'-15':'-01');const t=todayISO();return d<t?t:d}
 const remEvents=(c,P)=>events(c,P).filter(e=>e.kind==='action'&&e.ym>=ymNow()&&!(e.tasks&&e.tasks.length&&e.tasks.every(t=>S.free[t])));
 const evTitle=e=>e.txt.split(/[:.]/)[0].trim().slice(0,80);
 function evGcal(e){const d=evDay(e).replace(/-/g,''),e2=encodeURIComponent;return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+e2(evTitle(e))+'&details='+e2(e.txt+' '+APP_URL)+'&dates='+d+'T090000/'+d+'T093000&ctz=Europe/Paris'}
@@ -216,12 +216,27 @@ function renderAccueil(){
     h('button',{class:'hc-btn',type:'button',onclick:()=>goTo('projection','courbe'),'aria-label':'Matelas et PEA : '+money0(v(lr))+' prévus en '+ymLabel(lr.ym)+'. Voir la projection'},heroBox,h('span',{class:'hc-go',style:'display:block;text-align:right;margin-top:2px',text:'Voir le détail'})));})(),
   frise(c)
  ));
+ {const A=aVenir(c);if(A)g.append(A)}
+ {const K=consCard();if(K)g.append(K)}
  g.append(monthCard());
  g.append(card('c12',chead('Tes pots',h('button',{class:'link',type:'button',onclick:openBal,text:'Mettre à jour mes soldes'})),h('p',{class:'sub',text:b.real?'Soldes au '+dateLabel(b.date)+'.':'Soldes de départ.'}),potsGrid(b,c,true)));
  const tip=tipOfMonth(c,now,full);
  g.append(card('tip-card c12',h('div',{class:'eyebrow',text:'Conseil du moment'}),h('p',{style:'font-weight:700;margin-top:6px',text:tip[0]}),h('p',{class:'muted',style:'margin-top:4px;font-size:13.5px',text:tip[1]})));
  el.append(g);
  if(S.view==='accueil')requestAnimationFrame(S.draws.accueil);
+}
+/* ---------- À venir : les 3 prochaines échéances ou moments importants ---------- */
+function aVenir(c){
+ const P=project(baseCfg(c)),L=calNext(c,P,3),t=todayISO();
+ if(!L.length)return null;
+ const open=x=>{S.pVue='cal';try{localStorage.setItem(PV_KEY,'cal')}catch(e){}S.calYm=x.date<t&&!x.exact?ymNow():x.date.slice(0,7);S.calDay=x.exact?x.date:null;renderActions();goTo('actions','etapes')};
+ return cardId('avenir','c12',chead('À venir',h('button',{class:'link',type:'button',text:'Voir le calendrier',onclick:()=>{S.pVue='cal';try{localStorage.setItem(PV_KEY,'cal')}catch(e){}S.calYm=ymNow();S.calDay=null;renderActions();goTo('actions','etapes')}}),'calendar','--accent'),
+  h('div',{class:'av'},L.map(x=>{const late=x.kind==='due'&&x.date<t,[,m,d]=x.date.split('-').map(Number);
+   const b=h('button',{type:'button',class:'av-i'+(late?' late':''),onclick:()=>open(x)},
+    h('span',{class:'av-d'+(x.exact?'':' m')},x.exact?[h('b',{text:d}),h('span',{text:MS[m-1]})]:[h('b',{text:MS[m-1]}),h('span',{text:x.date.slice(0,4)})]),
+    h('span',{class:'av-c'},h('span',{class:'av-t',text:x.txt}),h('span',{class:'av-w'+(late?' late':''),text:(x.kind==='due'?(late?'':'Échéance, '):'')+calWhen(x)})),
+    icon('chev'));
+   b.style.setProperty('--kc','var('+(late?'--bad':x.col)+')');return b})));
 }
 /* graphique de l'accueil : échelle en euros, mois, point de départ et d'arrivée chiffrés */
 const HERO_HZ=[[12,'1 an','1 an'],[24,'2 ans','2 ans'],[60,'5 ans','5 ans'],[120,'10 ans','10 ans'],[240,'20 ans','20 ans']];

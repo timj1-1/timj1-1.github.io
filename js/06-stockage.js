@@ -144,7 +144,7 @@ const FB_CONFIG={
  appId:'1:213097605936:web:0f7781d1b789197cb3f6f5'
 };
 let fbAuth=null,fbUnsub=null;
-const fbOn=()=>!window.claude&&!!FB_CONFIG&&typeof firebase!=='undefined';
+const fbOn=()=>!window.claude&&/^https?:$/.test(location.protocol)&&!!FB_CONFIG&&typeof firebase!=='undefined';
 const standalone=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
 const hasLocal=()=>{try{return !!localStorage.getItem(LS)}catch(e){return false}};
 function authMsg(e){

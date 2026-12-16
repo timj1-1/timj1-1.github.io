@@ -4,13 +4,13 @@
 function renderActions(){
  const el=$('v-actions'),c=S.cfg,P=project(baseCfg(c)),J=journey(c);
  el.replaceChildren();
- const doneF=FREE.filter(f=>S.free[f.k]).length,nm=J.major[0];
+ const FA=freeAll(),doneF=FA.filter(f=>S.free[f.k]).length,nm=J.major[0];
  el.append(h('div',{class:'vhead'},h('h2',{text:'Ton parcours'}),h('p',{text:'Ce qui arrive, mois par mois, avec les démarches à faire au bon moment. Coche-les au fur et à mesure.'})));
  const g=h('div',{class:'grid'});
  g.append(card('c12',
   chead('Ta progression'),
   h('div',{class:'pg'},
-   h('div',{class:'pg-i'},h('span',{text:'Démarches faites'}),h('b',{text:doneF+' / '+FREE.length}),h('div',{class:'bar'},h('i',{style:'width:'+(doneF/FREE.length*100)+'%'}))),
+   h('div',{class:'pg-i'},h('span',{text:'Démarches faites'}),h('b',{text:doneF+' / '+FA.length}),h('div',{class:'bar'},h('i',{style:'width:'+(doneF/FA.length*100)+'%'}))),
    nm?h('div',{class:'pg-i'},h('span',{text:'Prochain jalon'}),h('b',{text:nm.s}),h('small',{text:cap1(ymLabel(nm.ym))+', '+inMonths(nm.ym)})):null
   ),
   (()=>{const L=remEvents(c,P);if(!L.length)return null;const m=h('small',{class:'hint',style:'display:block;margin-top:6px'});
@@ -18,9 +18,10 @@ function renderActions(){
     h('button',{type:'button',class:'btn primary small',text:'Ajouter tous les rappels au calendrier',onclick:()=>saveEvIcs(L,'rappels-parcours.ics',m)}),m)})()));
  g.append(section('infos','Infos à me donner','search','--c-trains',null,
   h('p',{class:'sub',text:'Pour rendre le plan plus juste. Coche une info quand tu me l\'as donnée dans la conversation.'}),
-  given().length?h('div',{class:'group-t',text:'Déjà fourni'}):null,given().length?h('div',{class:'eqx',style:'margin:4px 0 12px'},given().map(([ic,t])=>h('span',{class:'pill ok',style:'gap:6px'},icon('tick'),t))):null,h('div',{class:'group-t',text:'À fournir'}),checklist('info',INFO,ymNow())
+  given().length?h('div',{class:'group-t',text:'Déjà fourni'}):null,given().length?h('div',{class:'eqx',style:'margin:4px 0 12px'},given().map(([ic,t])=>h('span',{class:'pill ok',style:'gap:6px'},icon('tick'),t))):null,
+  h('div',{class:'group-t',text:'À fournir'}),checklist('info',INFO,ymNow())
  ));
- g.append(cardId('etapes','c12',chead('Ton parcours'),h('p',{class:'sub',text:'Calculé à partir de tes réglages : si tu changes une date ou un montant, tout se recale.'}),timeline(c,P,true)));
+ {const V=parcoursView(c,P);g.append(cardId('etapes','c12',chead('Ton parcours',V.seg),h('p',{class:'sub',text:'Échéances, moments importants et démarches, calculés à partir de tes réglages : si tu changes une date ou un montant, tout se recale.'}),V.body))}
  el.append(g);
 }
 
@@ -30,6 +31,7 @@ function renderConseils(){
  el.replaceChildren();
  el.append(h('div',{class:'vhead'},h('h2',{text:'Comprendre et bien faire'}),h('p',{text:'Comment fonctionne ton plan, pourquoi ces comptes, et les quelques règles qui le font marcher.'})));
  const g=h('div',{class:'grid'});
+
  const box=h('div',{class:'chart',style:'min-height:430px'});
  const b1=h('button',{type:'button','aria-pressed':String(!S.phase2),text:"Jusqu'au matelas complet"}),b2=h('button',{type:'button','aria-pressed':String(S.phase2),text:'Ensuite'});
  const setP=v=>{S.phase2=v;b1.setAttribute('aria-pressed',String(!v));b2.setAttribute('aria-pressed',String(v));drawSankey(box)};
@@ -149,3 +151,11 @@ function drawSankey(box){
  box.replaceChildren(h('p',{class:'sk-cap',text:cap1(ymLabel(ym))+' : '+money0(sumT)+' virés vers l\'épargne, comme sur l\'accueil.'}),svg);
 }
 
+
+/* Bouton du conseiller : petit bloc sur l'Accueil, si une adresse est réglée dans Réglages, Profil */
+function consCard(){
+ const url=perso('conseiller');if(!/^https:\/\//.test(url))return null;
+ return h('div',{class:'card c12 cons-fab',id:'conseiller'},badge('users','--accent','lg'),
+  h('p',null,h('b',{text:'Une question d\'argent ?'}),'Ton conseiller connaît ton plan.'),
+  h('a',{class:'btn primary cons-go',href:url,target:'_blank',rel:'noopener'},'Parler à mon conseiller'));
+}

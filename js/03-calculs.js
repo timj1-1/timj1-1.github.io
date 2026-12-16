@@ -209,21 +209,76 @@ const HZ_FEAS=240;
 /* Faisabilité jugée sur 20 ans, quel que soit l'horizon affiché */
 function feasLong(c,keys,extra){const P=forecast(c,extra||0,HZ_FEAS,keys);return feasibility(c,keys,P)}
 function bsearch(lo,hi,okFn,step){if(!okFn(hi))return null;if(okFn(lo))return lo;for(let i=0;i<30&&hi-lo>step;i++){const mid=(lo+hi)/2;if(okFn(mid))hi=mid;else lo=mid}return Math.ceil(hi/step)*step}
+/* ---- Leviers : chaque levier suffit seul à rendre le projet finançable. Classés du plus simple au plus exigeant ---- */
+const DATE_KEYS=[['maison','maisonDate','la maison'],['enfant','enfantDate','l\'enfant'],['enfant2','enfant2Date','le 2e enfant'],['mariage','mariageDate','le mariage'],['locatif','locDate','le locatif'],['voiture','voitureDate','la voiture']];
+const FLEX_CATS=['loisirs','achats','alim','divers','abo'];
+/* où trouver x € par mois dans les budgets souples, sans couper plus d'un tiers d'une catégorie */
+function budgetCuts(c,x){
+ const out=[];let left=x;
+ FLEX_CATS.map(k=>[k,c.cats[k]||0]).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>{if(left<5)return;const cut=Math.min(left,Math.floor(v/3/5)*5);if(cut>=5){out.push([k,v,cut]);left-=cut}});
+ return {out,left:Math.max(0,left)};
+}
+const catName=k=>(CATS.find(x=>x[0]===k)||[k,k])[1];
+const duree=k=>k<12?k+' mois':k%12===0?(k/12)+(k===12?' an':' ans'):Math.floor(k/12)+' an'+(k>=24?'s':'')+' et '+(k%12)+' mois';
+/* ce que change le levier, en chiffres : endettement, mensualité, matelas au plus bas */
+function levEffect(c,keys,x){
+ const cc=scenCfg(c,keys),P=forecast(c,x||0,HZ_FEAS,keys),t=[];
+ if(cc.maisonOn){const M=maison(cc);t.push('endettement à '+Math.round(endettement(cc,cc.maisonDate).eff)+' %, crédit de '+money0(M.creditPart)+' par mois pour toi');
+  if(P.apport)t.push('apport de '+money0(P.apport.need)+' couvert par ton PEA')}
+ if(cc.locOn)t.push('endettement du locatif à '+Math.round(endettement(cc,cc.locDate).eff)+' %');
+ const from=P.rows.findIndex(r=>r.short>0.5||r.scen>0.5),rs=from>0?P.rows.slice(from):P.rows;
+ const low=rs.reduce((a,r)=>r.matelas<a.matelas?r:a,rs[0]);
+ if(!cc.maisonOn||t.length<2)t.push('aucun mois dans le rouge, ton matelas ne descend pas sous '+money0(Math.max(0,low.matelas))+(low.ym!==P.rows[0].ym?' ('+ymShort(low.ym)+')':''));
+ return 'Effet : '+t.join(', ')+'.';
+}
+/* salaire net mensuel à partir duquel l'endettement passe sous 35 % */
+const salPour35=c=>Math.ceil(maison(c).creditPart/0.35/10)*10;
+/* prix maximal pour rester à 35 % d'endettement avec un salaire donné : le crédit est proportionnel au prix */
+const prixPour35=(c,sal)=>{const cp=maison(Object.assign({},c,{maisonPrix:100000})).creditPart;return cp>0?Math.floor(0.35*sal/cp*100000/1000)*1000:0};
 function levers(c,keys){
- const out=[],ok=(cc,x)=>feasLong(cc,keys,x).ok;
+ const out=[],ok=(cc,x)=>feasLong(cc,keys,x||0).ok,with_=o=>Object.assign({},c,o);
+ const cc=scenCfg(c,keys),both=cc.maisonOn&&!cc.maisonSeul&&cc.maisonPart===50;
+ /* 1. une dépense moyen terme en moins : la plus petite qui suffit */
+ (c.depMT||[]).map((x,i)=>({x,i,tot:x.annuel?x.montant*20:x.montant})).filter(o=>o.x.montant>0).sort((a,b)=>a.tot-b.tot).some(({x,i})=>{
+  const c2=with_({depMT:c.depMT.filter((_,j)=>j!==i)});if(!ok(c2))return false;
+  out.push({ic:'minus',col:'--c-speciaux',e:1,t:'Renoncer à « '+x.nom+' » ('+money0(x.montant)+(x.annuel?' chaque année':' en '+ymLabel(x.mois))+')',s:'Dans Projection, carte Moyen terme. C\'est la plus petite dépense prévue dont l\'absence suffit.',fx:levEffect(c2,keys)});return true});
+ /* 2. virer vers le matelas une partie des enveloppes du Livret A */
+ const et=envTotal(c);
+ if(et>0){const v=bsearch(0,et,x=>{const p=Object.assign({},c.pots);ENV.forEach(([k])=>{p[k]=(c.pots[k]||0)*(1-x/et)});p.matelas=c.pots.matelas+x;return ok(with_({pots:p}))},10);
+  if(v!==null&&v>0&&v<=et){const p=Object.assign({},c.pots);ENV.forEach(([k])=>{p[k]=(c.pots[k]||0)*(1-v/et)});p.matelas=c.pots.matelas+v;
+   out.push({ic:'flow',col:'--c-matelas',e:2+v/et*2,t:'Verser '+money0(v)+' de moins par mois sur le Livret A, et autant sur le matelas',s:'Tes enveloppes passent de '+money0(et)+' à '+money0(et-v)+' par mois (Réglages, Virements) : moins de voyages et de trains, mais pas de nouvelle dépense.',fx:levEffect(with_({pots:p}),keys)})}}
+ /* 3. mettre de côté plus chaque mois, en disant où le prendre */
  const ex=bsearch(0,3000,x=>ok(c,x),10);
- if(ex!==null)out.push({ic:'up',col:'--c-side',t:'Mettre de côté '+money0(ex)+' de plus par mois, dès maintenant',s:"Avec un revenu à côté, ou en baissant un budget Bankin' de ce montant."});
- const sal=bsearch(c.salaireApres,c.salaireApres+5000,v=>ok(Object.assign({},c,{salaireApres:v}),0),10);
- if(sal!==null&&sal>c.salaireApres)out.push({ic:'briefcase',col:'--c-sal',t:'Viser '+money0(sal)+' net par mois après l\'alternance',s:'Au lieu de '+money0(c.salaireApres)+'. Tu en épargnes la moitié de la hausse, comme le veut la règle 6.'});
- if(keys.includes('maison')){
-  /* prix maximal finançable : on cherche la limite entre faisable et non faisable */
-  let lo=20000,hi=c.maisonPrix;
-  if(ok(Object.assign({},c,{maisonPrix:lo}),0)){for(let i=0;i<30&&hi-lo>1000;i++){const mid=(lo+hi)/2;if(ok(Object.assign({},c,{maisonPrix:mid}),0))lo=mid;else hi=mid}
-   out.push({ic:'home',col:'--c-maison',t:'Ou viser un bien d\'environ '+money0(Math.floor(lo/1000)*1000)+' au lieu de '+money0(c.maisonPrix),s:'Même apport en pourcentage, même prêt, même date.'})}
-  for(let k=3;k<=120;k+=3){const d=ymAdd(c.maisonDate,k);if(ok(Object.assign({},c,{maisonDate:d}),0)){out.push({ic:'calendar',col:'--c-maison',t:'Ou décaler l\'achat à '+ymLabel(d),s:'Ton PEA a le temps de réunir l\'apport.'});break}}
+ if(ex!==null&&ex>0){const B=budgetCuts(c,ex);
+  out.push({ic:'up',col:'--c-side',e:2+ex/60,t:'Mettre de côté '+money0(ex)+' de plus par mois, dès maintenant',
+   s:(B.out.length?'Par exemple '+B.out.map(([k,v,cut])=>catName(k)+' '+money0(v)+' → '+money0(v-cut)).join(', '):'')+(B.left>0?(B.out.length?', et ':'')+money0(B.left)+' de revenu à côté (missions, revente)':'')+'.',fx:levEffect(c,keys,ex)})}
+ /* 4. décaler le projet : plus de temps pour réunir l'apport, ou un salaire plus haut à la date */
+ DATE_KEYS.filter(([k])=>keys.includes(k)).forEach(([k,f,nom])=>{
+  const at=d=>with_({[f]:ymAdd(c[f],Math.round(d/3)*3)}),d=bsearch(3,120,x=>ok(at(x)),3);
+  if(d!==null){const c2=at(d);out.push({ic:'calendar',col:'--c-maison',e:2.5+d/12,t:'Décaler '+nom+' de '+duree(d)+', à '+ymLabel(c2[f]),s:k==='maison'?'Ton PEA a le temps de réunir l\'apport.':'Le temps de remplir le matelas et le PEA avant.',fx:levEffect(c2,keys)})}});
+ /* 5. un bien moins cher */
+ if(cc.maisonOn){let lo=20000,hi=c.maisonPrix;
+  if(ok(with_({maisonPrix:lo}))){for(let i=0;i<30&&hi-lo>100;i++){const mid=(lo+hi)/2;if(ok(with_({maisonPrix:mid})))lo=mid;else hi=mid}
+   const px=Math.floor(lo/1000)*1000;
+   out.push({ic:'home',col:'--c-maison',e:3+(1-px/c.maisonPrix)*4,t:'Viser un bien d\'environ '+money0(px)+' au lieu de '+money0(c.maisonPrix),s:'Avec tes revenus prévus, même date, même apport en pourcentage. '+money0(c.maisonPrix-px)+' de moins.',fx:levEffect(with_({maisonPrix:px}),keys)})}}
+ /* 6. un salaire plus haut : celui du changement de salaire s'il est coché, sinon celui d'après l'alternance */
+ const sk=keys.includes('salaire')?'salMontant':'salaireApres',s0=c[sk];
+ const sal=bsearch(s0,s0+5000,v=>ok(with_({[sk]:v})),10);
+ if(sal!==null&&sal>s0){
+  const s35=cc.maisonOn?salPour35(cc):0;
+  out.push({ic:'briefcase',col:'--c-sal',e:3+(sal-s0)/400,t:'Viser '+money0(sal)+' net par mois'+(both?' chacun':'')+(sk==='salMontant'?' dès '+ymLabel(c.salDate):' après l\'alternance'),
+   s:'Au lieu de '+money0(s0)+' (+'+money0(sal-s0)+', soit +'+Math.round((sal/s0-1)*100)+' %).'+(cc.maisonOn?(s35>=sal-10?' C\'est le seuil des 35 % d\'endettement que demandent les banques.':' Pour la banque seule, '+money0(s35)+(both?' chacun':'')+' suffiraient (35 % d\'endettement) ; le reste sert à tenir ton budget.'):'')+(both?' Hypothèse : ta ou ton partenaire gagne autant et paie la moitié.':''),fx:levEffect(with_({[sk]:sal}),keys)});
+  /* 7. un mélange : un salaire à mi-chemin et le prix qui va avec */
+  if(cc.maisonOn){const mid=Math.round((s0+sal)/2/50)*50;let lo=20000,hi=c.maisonPrix;const c3=with_({[sk]:mid});
+   if(mid>s0&&mid<sal&&ok(Object.assign({},c3,{maisonPrix:lo}))){for(let i=0;i<30&&hi-lo>100;i++){const m2=(lo+hi)/2;if(ok(Object.assign({},c3,{maisonPrix:m2})))lo=m2;else hi=m2}
+    const px=Math.floor(lo/1000)*1000;
+    if(px>=c.maisonPrix*0.6)out.push({ic:'sparkle',col:'--accent',e:4+(sal-s0)/400,t:'Un mélange : '+money0(mid)+' net'+(both?' chacun':'')+' et un bien à '+money0(px),s:'Moitié du chemin sur le salaire, le reste sur le prix.',fx:levEffect(Object.assign({},c3,{maisonPrix:px}),keys)})}}
  }
- if(!out.length)out.push({ic:'alert',col:'--bad',t:'Hors de portée avec ces hypothèses',s:'Même avec 3 000 € de plus par mois. Revois le projet dans Réglages.'});
- return out;
+ out.sort((a,b)=>a.e-b.e);
+ const top=out.slice(0,5);
+ if(top.length)top[0].tag='Le plus simple';
+ if(!top.length)top.push({ic:'alert',col:'--bad',t:'Hors de portée avec ces hypothèses',s:'Même avec 3 000 € de plus par mois. Revois le projet dans Réglages.'});
+ return top;
 }
 function forecast(c,extra,horizon,keys){
  c=scenCfg(c,keys||[]);

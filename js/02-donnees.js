@@ -37,13 +37,16 @@ const DEF={
  /* infos personnelles (employeur, banque, ville...) : jamais dans le code, seulement dans les données de l'utilisateur */
  perso:{}
 };
-const PERSO_DEF={employeur:'ton employeur',aideDe:'ta famille',banque:'ta banque',courtier:'ton courtier',ville:'',participation:''};
-const perso=k=>{const p=(typeof S!=='undefined'&&S.cfg&&S.cfg.perso)||{};return typeof p[k]==='string'&&p[k]?p[k]:PERSO_DEF[k]};
-const given=()=>{const g=S.cfg&&S.cfg.perso&&S.cfg.perso.given;return Array.isArray(g)?g:[]};
 const N=24;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const UI_KEY='suivi-ui';
 const saveUI=()=>{try{localStorage.setItem(UI_KEY,JSON.stringify({showR:S.showR,ltM:S.ltM,ltY:S.ltY}))}catch(e){}};
+const PERSO_DEF={employeur:'ton employeur',aideDe:'ta famille',banque:'ta banque',courtier:'ton courtier',ville:'',participation:'',conseiller:''};
+const perso=k=>{const p=(typeof S!=='undefined'&&S.cfg&&S.cfg.perso)||{};return typeof p[k]==='string'&&p[k]?p[k]:PERSO_DEF[k]};
+/* démarches et événements personnels, dans les données (perso.demarches, perso.events) */
+const persoDem=()=>{const d=S.cfg&&S.cfg.perso&&S.cfg.perso.demarches;return Array.isArray(d)?d:[]};
+const persoEv=()=>{const d=S.cfg&&S.cfg.perso&&S.cfg.perso.events;return Array.isArray(d)?d:[]};
+const given=()=>{const g=S.cfg&&S.cfg.perso&&S.cfg.perso.given;return Array.isArray(g)?g:[]};
 const S={horizon:24,cfg:clone(DEF),bal:[],todo:{},free:{},view:'accueil',extra:0,showR:true,phase2:false,ltM:null,ltY:10,draws:{}};
 
 try{const u=JSON.parse(localStorage.getItem(UI_KEY)||'{}');if(typeof u.showR==='boolean')S.showR=u.showR;if(u.ltM>=50&&u.ltM<=1000)S.ltM=Math.round(u.ltM/10)*10;if(u.ltY>=5&&u.ltY<=25)S.ltY=Math.round(u.ltY)}catch(e){}
@@ -73,9 +76,17 @@ function mergeCfg(raw){
   /* v3 : l'enveloppe Plaisir est supprimée (déjà dans le budget de dépenses), son montant revient au matelas */
   if(raw.cfgV===2&&num(raw.pots.envies,1e6))c.pots.matelas+=raw.pots.envies;}
  if(raw.cfgV>=2&&num(raw.cibleMois,24))c.cibleMois=raw.cibleMois;
- if(raw.perso&&typeof raw.perso==='object'){const p={};Object.keys(PERSO_DEF).forEach(k=>{if(typeof raw.perso[k]==='string')p[k]=raw.perso[k].slice(0,60)});
+ if(raw.perso&&typeof raw.perso==='object'){const p={};Object.keys(PERSO_DEF).forEach(k=>{if(typeof raw.perso[k]==='string')p[k]=raw.perso[k].slice(0,k==='conseiller'?300:60)});
+  if(p.conseiller&&!/^https:\/\//.test(p.conseiller))delete p.conseiller;
   if(p.participation&&!validYm(p.participation))delete p.participation;
   if(Array.isArray(raw.perso.given))p.given=raw.perso.given.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string').slice(0,20).map(x=>[x[0].slice(0,20),x[1].slice(0,120)]);
+  const str=(v,n)=>typeof v==='string'?v.slice(0,n):undefined,day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:undefined;
+  if(Array.isArray(raw.perso.demarches))p.demarches=raw.perso.demarches.filter(x=>x&&typeof x.k==='string'&&typeof x.txt==='string').slice(0,40).map(x=>{
+   const o={k:x.k.slice(0,30),txt:x.txt.slice(0,200),ic:str(x.ic,20)||'clipboard',col:/^--[a-z0-9-]+$/.test(x.col||'')?x.col:'--accent',g:str(x.g,12)||'now'};
+   if(str(x.sub,400))o.sub=x.sub.slice(0,400);if(str(x.gain,80))o.gain=x.gain.slice(0,80);if(day(x.due))o.due=x.due;if(x.pre===true)o.pre=true;return o});
+  if(Array.isArray(raw.perso.events))p.events=raw.perso.events.filter(x=>x&&validYm(x.ym)&&typeof x.txt==='string'&&['alert','action','money','goal','info'].includes(x.kind)).slice(0,40).map(x=>{
+   const o={ym:x.ym,txt:x.txt.slice(0,300),kind:x.kind};
+   if(Array.isArray(x.tasks))o.tasks=x.tasks.filter(t=>typeof t==='string').slice(0,12).map(t=>t.slice(0,30));if(day(x.day))o.day=x.day;if(str(x.s,40))o.s=x.s.slice(0,40);if(str(x.ic,20))o.ic=x.ic.slice(0,20);return o});
   c.perso=p}
  syncCible(c);
  return c;
