@@ -26,26 +26,41 @@ function depMTEditor(){
   const nm=h('input',{type:'text',value:x.nom,maxLength:40,'aria-label':'Nom de la dépense'});
   const mt=h('input',{type:'number',inputMode:'decimal',min:'0',step:'any',value:String(x.montant),'aria-label':'Budget'});
   const ev=h('select',{'aria-label':'Enveloppe qui paie'},ENV.map(([k,n])=>h('option',{value:k,text:n,selected:x.env===k})));
-  const an=h('input',{type:'checkbox',checked:!!x.annuel,'aria-label':'Chaque année'});
+  const an=h('select',{'aria-label':'Fréquence'},FREQ.map(([f,t])=>h('option',{value:String(f),text:t,selected:freqOf(x)===f})));
   nm.addEventListener('change',()=>{L()[i].nom=nm.value.trim().slice(0,40)||'Dépense';commit()});
   mt.addEventListener('change',()=>{const v=Number(mt.value);if(!isFinite(v)||v<0){mt.value=String(L()[i].montant);return}L()[i].montant=v;commit()});
   ev.addEventListener('change',()=>{L()[i].env=ev.value;commit()});
-  an.addEventListener('change',()=>{L()[i].annuel=an.checked;commit()});
+  an.addEventListener('change',()=>{const o=L()[i];o.freq=Number(an.value);delete o.annuel;commit()});
   const del=h('button',{type:'button',class:'icon-btn del','aria-label':'Supprimer cette dépense',text:'×'});
   del.addEventListener('click',()=>{L().splice(i,1);commit()});
   wrap.append(h('div',{class:'src dep'},
    h('label',{class:'fld'},flabel('Dépense',envOf(x.env)[3],depCol(c,x)),nm),
    h('label',{class:'fld'},flabel('Budget'),h('span',{class:'inp'},mt,h('span',{class:'u',text:'€'}))),
-   mpField(x.annuel?'Mois (1re fois)':'Mois',x.mois,v=>{L()[i].mois=v;commit()}),
+   mpField(freqOf(x)?'Mois (1re fois)':'Mois',x.mois,v=>{L()[i].mois=v;commit()}),
    h('label',{class:'fld'},flabel('Payée par'),ev),
-   h('label',{class:'switch dep-an'},an,'Chaque année'),del));
+   h('label',{class:'fld'},flabel('Revient'),an),del));
  });
  const ideas=DEP_IDEAS.filter(([n])=>!(c.depMT||[]).some(x=>x.nom===n));
  wrap.append(h('div',{class:'src-add'},
-  h('button',{type:'button',class:'btn small',text:'+ Ajouter une dépense',onclick:()=>{L().push({nom:'Nouvelle dépense',montant:0,mois:ymAdd(r0,2),env:'voyages',annuel:false});commit()}}),
-  ...ideas.map(([n,v,mm,env,an])=>h('button',{type:'button',class:'sugg',text:'+ '+n,onclick:()=>{L().push({nom:n,montant:v,mois:mm?nextM(mm):ymAdd(r0,6),env,annuel:an});commit()}}))));
- wrap.append(h('p',{class:'hint',text:'Les boutons en pointillés ajoutent un exemple avec un budget indicatif : change-le pour le tien. « Chaque année » répète la dépense le même mois tous les ans (Noël, Saint-Valentin, trains de l\'été). Chaque dépense est payée par son enveloppe du Livret A ; s\'il n\'y a pas assez, l\'app prend le reste sur le matelas.'}));
+  h('button',{type:'button',class:'btn small',text:'+ Ajouter une dépense',onclick:()=>{L().push({nom:'Nouvelle dépense',montant:0,mois:ymAdd(r0,2),env:'voyages',freq:0});commit()}}),
+  ...ideas.map(([n,v,mm,env,an])=>h('button',{type:'button',class:'sugg',text:'+ '+n,onclick:()=>{L().push({nom:n,montant:v,mois:mm?nextM(mm):ymAdd(r0,6),env,freq:an?12:0});commit()}}))));
+ wrap.append(h('p',{class:'hint',text:'Les boutons en pointillés ajoutent un exemple avec un budget indicatif : change-le pour le tien. « Chaque année » répète la dépense le même mois tous les ans (Noël, Saint-Valentin, trains de l\'été), « Tous les 2 ans » un an sur deux (un grand voyage). L\'enveloppe Équipement et imprévus sert au matériel, à l\'ordinateur, au téléphone : ce qui n\'est pas daté. Chaque dépense est payée par son enveloppe du Livret A ; s\'il n\'y a pas assez, l\'app prend le reste sur le matelas.'}));
  return wrap;
+}
+/* ---- Contrôle des enveloppes : versé sur un an contre dépenses prévues, montant conseillé, bouton pour l'appliquer ---- */
+function envCheckBox(c){
+ const E=envCheck(c),same=E.rows.every(r=>Math.abs((c.pots[r.k]||0)-r.cons)<0.5),msg=h('p',{class:'hint','aria-live':'polite'});
+ const rows=E.rows.map(r=>{const e=envOf(r.k),cur=c.pots[r.k]||0;
+  return h('tr',null,h('th',{scope:'row'},h('span',{class:'fl'},badge(e[3],e[2],'xs'),r.n)),h('td',{text:money0(r.verse)}),h('td',{text:r.k==='equipement'&&r.prevu<0.5?'—':money0(r.prevu)}),
+   h('td',null,h('b',{text:money0(r.cons)}),Math.abs(cur-r.cons)>=0.5?h('small',{class:'muted',text:' au lieu de '+money0(cur)}):null))});
+ const apply=()=>{const p=Object.assign({},S.cfg.pots);E.rows.forEach(r=>{p[r.k]=r.cons});if(E.diff>0)p.matelas=Math.max(0,p.matelas-E.diff);S.cfg.pots=p;saveCfg();renderAll();
+  const m=document.querySelector('#moyen-terme .envchk-msg');if(m)m.textContent='Montants appliqués : vérifie tes virements automatiques à la banque.'};
+ return h('div',null,
+  h('p',{class:'sub',text:E.manque.length?'Pas assez versé pour '+E.manque.map(r=>r.n.toLowerCase()).join(', ')+' : '+money0(E.manque.reduce((a,r)=>a+r.manque,0))+' de dépenses prévues en trop sur un an.':'Chaque enveloppe reçoit au moins ce que tu as prévu de dépenser sur un an.'}),
+  h('div',{class:'tbl-wrap'},h('table',{class:'envchk'},h('thead',null,h('tr',null,h('th',{text:'Enveloppe'}),h('th',{text:'Versé sur un an'}),h('th',{text:'Prévu sur un an'}),h('th',{text:'Conseillé par mois'}))),h('tbody',null,rows))),
+  h('p',{class:'hint',text:'Conseillé : les dépenses prévues sur un an, divisées par 12, plus 10 % de marge. Une dépense tous les 2 ans compte pour moitié. Ce qui reste de tes '+money0(E.tot)+' par mois va à Équipement et imprévus : le matériel, l\'ordinateur, le téléphone, pour ne pas toucher au matelas.'+(E.diff>0.5?' Il faut '+money0(E.diff)+' de plus par mois : le bouton les prend sur le virement du matelas.':'')}),
+  same?null:h('div',{class:'rem-btns',style:'margin-top:8px'},h('button',{type:'button',class:'btn primary small',text:'Appliquer ces montants',onclick:apply})),
+  h('p',{class:'hint envchk-msg','aria-live':'polite'}));
 }
 /* ---- Moyen terme : les dépenses prévues, le Livret A, les objectifs datés ---- */
 const depCol=(c,x)=>'--c-d'+(Math.max(0,(c.depMT||[]).indexOf(x))%8);
@@ -97,14 +112,15 @@ function mtCard(c){
  if(occ.length){
   kids.push(mtFold('obj','Tes objectifs datés',occ.length,h('div',{class:'objs'},occ.map(o=>{const e=envOf(o.x.env),mois=o.i+1;
    const txt=o.manque<0.5?(o.now>=o.a-0.5?'Déjà de côté sur l\'enveloppe '+e[1]+'.':'Prêt à temps : '+(o.now>0.5?money0(o.now)+' déjà de côté, le reste':'tout')+' arrive avec tes virements vers l\'enveloppe '+e[1]+'.'):'Il manquera '+money0(o.manque)+', pris sur le matelas. Pour l\'éviter, ajoute environ '+money0(Math.ceil(o.manque/mois))+' par mois à l\'enveloppe '+e[1]+'.';
-   return objRow(e[3],depCol(c,o.x),o.x.nom,ymLabel(o.ym)+(o.x.annuel?' · chaque année':'')+' · '+e[1],o.a,o.now,o.cov,txt,{amt:amtInput(o.x)})}))));
+   return objRow(e[3],depCol(c,o.x),o.x.nom,ymLabel(o.ym)+(freqOf(o.x)?' · '+freqTxt(o.x):'')+' · '+e[1],o.a,o.now,o.cov,txt,{amt:amtInput(o.x)})}))));
  }
+ if((c.depMT||[]).length)kids.push(mtFold('env','Tes enveloppes : versé et prévu',ENV.length,envCheckBox(c)));
  /* gros projets : apport de la maison, mariage, locatif */
  const ks=activeScen(c),big=ks.filter(k=>['maison','mariage','locatif'].includes(k));
  if(big.length){
   const far=[c.maisonOn?c.maisonDate:null,c.mariageOn?c.mariageDate:null,c.locOn?c.locDate:null].filter(Boolean).sort().pop();
   const PF=forecast(c,0,Math.max(12,monthsBetween(P.start.ym,far)+2),ks),its=[];
-  if(c.maisonOn&&PF.apport)its.push({ym:PF.apport.ym,need:PF.apport.need,fromPea:PF.apport.fromPea,nom:'Apport de la maison',ic:'home',col:'--c-pea'});
+  if(c.maisonOn&&PF.apport)its.push({ym:PF.apport.ym,need:PF.apport.need-(PF.apport.fromPee||0),fromPea:PF.apport.fromPea,nom:'Apport de la maison',ic:'home',col:'--c-pea'});
   (PF.bigs||[]).forEach(b=>its.push({ym:b.ym,need:b.need,fromPea:b.fromPea,nom:b.kind==='mariage'?'Mariage ou PACS':'Apport du locatif',ic:b.kind==='mariage'?'heart':'bank',col:b.kind==='mariage'?'--c-mariage':'--c-loc'}));
   its.sort((a,b)=>a.ym<b.ym?-1:1);
   let peaNow=Math.max(0,current().pea);

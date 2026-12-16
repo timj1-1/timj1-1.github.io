@@ -4,13 +4,11 @@
 const depTotal=c=>Object.values(c.cats).reduce((a,b)=>a+b,0);
 /* L'objectif du matelas suit les dépenses : X mois de dépenses, arrondi à 10 €. */
 function syncCible(c){c.cible=Math.round((c.cibleMois||3)*depTotal(c)/10)*10;return c}
-const ENV=[['voyages','Voyages et week-ends','--c-env1','voyages'],['trains','Trains vers le Sud','--c-env2','train'],['speciaux','Mois spéciaux','--c-env3','speciaux']];
+const ENV=[['voyages','Voyages et week-ends','--c-env1','voyages'],['trains','Trains vers le Sud','--c-env2','train'],['speciaux','Mois spéciaux','--c-env3','speciaux'],['equipement','Équipement et imprévus','--c-env5','bag']];
 const envTotal=c=>ENV.reduce((a,[k])=>a+(c.pots[k]||0),0);
 const envOf=k=>ENV.find(e=>e[0]===k)||ENV[0],envName=k=>envOf(k)[1];
 const allocated=c=>Object.values(c.pots).reduce((a,b)=>a+b,0);
 const capacity=c=>c.salaire+c.apl-depTotal(c);
-/* Après l'alternance : la moitié de la hausse de salaire part en épargne (règle 6), une baisse est retirée en entier. */
-const bonusApres=c=>{const d=c.salaireApres-c.salaire;return d>=0?d/2:d};
 /* revenus complémentaires : somme des sources actives ce mois-là */
 const srcActive=(x,ym)=>ym>=x.debut&&(!x.fin||ym<=x.fin);
 const side=(c,ym)=>c.sideOn?(c.sources||[]).reduce((a,x)=>a+(srcActive(x,ym)?x.montant:0),0):0;
@@ -21,10 +19,51 @@ const pct1=v=>String(Math.round(v*10)/10).replace('.',',');
 const nominalOf=c=>Math.round(((1+(c.rendement||0)/100)*(1+(c.inflation??2)/100)-1)*1000)/10;
 const realFrom=(nom,inf)=>Math.max(0,Math.min(15,Math.round(((1+nom/100)/(1+inf/100)-1)*1000)/10));
 const salaryAt=(c,ym)=>ym<=c.finAlt?c.salaire:c.salaireApres;
+/* ---- Après l'alternance : APL, prime d'activité et impôt estimés selon le salaire net de CDI ----
+   Barèmes 2026, personne seule sans enfant. Ce sont des ordres de grandeur, à vérifier sur caf.fr et impots.gouv.fr. */
+/* impôt sur le revenu par mois (prélèvement à la source) : net imposable ≈ net + 3,7 % (CSG et CRDS non déductibles),
+   abattement de 10 %, barème des revenus 2025, décote des célibataires */
+function impotEst(net){
+ const r=Math.max(0,net)*12*1.037*0.9;
+ const T=[[11600,0],[29579,0.11],[84577,0.30],[181917,0.41],[Infinity,0.45]];
+ let b=0,lo=0;T.forEach(([hi,t])=>{if(r>lo)b+=(Math.min(r,hi)-lo)*t;lo=hi});
+ if(b<1982)b=Math.max(0,b-(897-0.4525*b));
+ return Math.round(b/12);
+}
+/* prime d'activité : montant forfaitaire + 61 % des revenus d'activité + bonification − ressources (forfait logement si APL) */
+function primeEst(net,apl){
+ const MF=638.28,FL=76.59,bon=net<=709.18?0:net>=1658.76?240.63:240.63*(net-709.18)/(1658.76-709.18);
+ const v=MF+0.61*net+bon-Math.max(MF,net+(apl>0?FL:0));
+ return v<15?0:Math.round(v);
+}
+/* APL : baisse d'environ 30 % de la hausse des revenus imposables. Le salaire d'un apprenti n'est pas imposable
+   jusqu'au SMIC annuel (21 876 € en 2026), donc presque tout le salaire de CDI compte comme une hausse. */
+const SMIC_AN=21876;
+const imposableAlt=c=>Math.max(0,c.salaire*12*1.037-SMIC_AN)*0.9/12;
+const aplEst=(c,net)=>Math.max(0,Math.round(c.apl-0.3*Math.max(0,net*1.037*0.9-imposableAlt(c))));
+const aplApresOf=c=>c.aplApres??aplEst(c,c.salaireApres);
+const primeApresOf=c=>c.primeOn&&c.primeApres?c.primeApresM??primeEst(c.salaireApres,aplApresOf(c)):0;
+const impotOf=c=>c.impotApres??impotEst(c.salaireApres);
+const mereAt=(c,ym)=>ym<=c.mereFin?c.mere:0;
+const aplAt=(c,ym)=>ym<=c.finAlt?c.apl:aplApresOf(c);
+const primeAt=(c,ym)=>c.primeOn&&ym>=c.primeDebut?(ym<=c.finAlt?c.prime:primeApresOf(c)):0;
+const impotAt=(c,ym)=>ym<=c.finAlt?0:impotOf(c);
+/* ce qui reste vraiment pour vivre et épargner : salaire, aides, aide familiale, moins l'impôt */
+const revenuAt=(c,ym)=>salaryAt(c,ym)+aplAt(c,ym)+mereAt(c,ym)+primeAt(c,ym)-impotAt(c,ym);
+/* Règle de la moitié (règle 6), calculée sur ce qui reste après aides et impôt : la moitié d'une hausse va à ton
+   train de vie, l'autre à l'épargne ; une baisse est prise en entier sur l'épargne. */
+const trainDeVie=c=>Math.max(0,revenuAt(c,ymAdd(c.finAlt,1))-revenuAt(c,c.finAlt))/2;
+/* ce que le CDI ajoute chaque mois à l'épargne, par rapport au salaire et à l'APL de l'alternance (prime et aide familiale à part) */
+const bonusApres=c=>c.salaireApres+aplApresOf(c)-impotOf(c)-c.salaire-c.apl-trainDeVie(c);
+/* variation de ce qui reste quand le salaire de CDI passe de s0 à s1 : impôt, prime et APL suivent */
+function netDelta(c,s1,s0){
+ const a0=aplEst(c,s0),a1=aplEst(c,s1),pr=c.primeOn&&c.primeApres?primeEst(s1,a1)-primeEst(s0,a0):0;
+ return s1-s0+(a1-a0)+pr-(impotEst(s1)-impotEst(s0));
+}
 /* salaire au moment de l'achat de la maison, changement de salaire compris : sert au taux d'endettement */
 const salMaison=c=>c.salOn&&c.maisonDate>=c.salDate?c.salMontant:salaryAt(c,c.maisonDate);
-function salDelta(c,ym){if(!c.salOn||ym<c.salDate)return 0;const d=c.salMontant-salaryAt(c,ym);return d>=0?d*c.salPart/100:d}
-const extraIn=(c,ym)=>revPerso(c,ym)+side(c,ym)+salDelta(c,ym)+(ym<=c.mereFin?c.mere:0)+(c.primeOn&&ym>=c.primeDebut&&(ym<=c.finAlt||c.primeApres)?c.prime:0)+(ym>c.finAlt?bonusApres(c):0);
+function salDelta(c,ym){if(!c.salOn||ym<c.salDate)return 0;const d=ym>c.finAlt?netDelta(c,c.salMontant,c.salaireApres):c.salMontant-salaryAt(c,ym);return d>=0?d*c.salPart/100:d}
+const extraIn=(c,ym)=>revPerso(c,ym)+side(c,ym)+salDelta(c,ym)+mereAt(c,ym)+primeAt(c,ym)+(ym>c.finAlt?bonusApres(c):0);
 const lpCostAt=(c,ym)=>{if(!c.locapass)return 0;const k=monthsBetween(c.demenagement,ym);return k>=3&&k<28?Math.min(c.depot,1200)/25:0};
 const refYm=()=>{const n=ymNow();return n<S.cfg.debutPlan?S.cfg.debutPlan:n};
 
@@ -62,7 +101,7 @@ function maison(c){
 function maisonDelta(c,ym){
  if(!c.maisonOn||ym<c.maisonDate)return 0;
  const M=maison(c);
- return M.moisPart-c.cats.logement+c.apl;
+ return M.moisPart-c.cats.logement+aplAt(c,ym);
 }
 /* ---- Hausse de loyer (s'arrête si tu achètes la maison), voiture, perte d'emploi ---- */
 const loyerMois=(c,ym)=>c.loyerOn&&ym>=c.loyerDate&&!(c.maisonOn&&ym>=c.maisonDate)?c.loyerHausse:0;
@@ -73,8 +112,7 @@ const chomActif=(c,ym)=>c.chomOn&&ym>=c.chomDate&&monthsBetween(c.chomDate,ym)<c
 function chomPerte(c,ym){
  if(!chomActif(c,ym))return 0;
  const sal=c.salOn&&ym>=c.salDate?c.salMontant:salaryAt(c,ym);
- const prime=c.primeOn&&ym>=c.primeDebut&&(ym<=c.finAlt||c.primeApres)?c.prime:0;
- return sal*(1-c.chomTaux/100)+prime;
+ return sal*(1-c.chomTaux/100)+primeAt(c,ym);
 }
 /* intérêts du LEP comptés en euros d'aujourd'hui : taux du LEP moins l'inflation */
 const lepReel=c=>(1+(c.lepTaux||0)/100)/(1+(c.inflation??2)/100)-1;
@@ -85,7 +123,25 @@ const rendUse=c=>avecInfl()?(c.rendement||0):nominalOf(c);
 const lepUse=c=>avecInfl()?lepReel(c):(c.lepTaux||0)/100;
 const rendTxt=c=>pct1(rendUse(c))+' % par an'+(avecInfl()?' après inflation':', sans déduire l\'inflation');
 /* ---- Dépenses moyen terme : une fois, ou chaque année le même mois, payées par une enveloppe du Livret A ---- */
-const depOcc=(x,ym)=>x.montant>0&&(x.mois===ym||(x.annuel&&ym>x.mois&&ym.slice(5)===x.mois.slice(5)));
+/* fréquence en mois : 0 une fois, 12 chaque année, 24 tous les 2 ans (annuel : ancien format) */
+const freqOf=x=>x.freq||(x.annuel?12:0);
+const FREQ=[[0,'Une fois'],[12,'Chaque année'],[24,'Tous les 2 ans']];
+const freqTxt=x=>{const f=freqOf(x);return f===12?'chaque année':f===24?'tous les 2 ans':''};
+const depOcc=(x,ym)=>{if(!(x.montant>0))return false;if(x.mois===ym)return true;const f=freqOf(x);return f>0&&ym>x.mois&&monthsBetween(x.mois,ym)%f===0};
+/* ---- Contrôle des enveloppes : prévu sur un an (une fois : si elle tombe dans les 12 mois ; tous les 2 ans : la moitié),
+   montant conseillé = prévu / 12 + 10 % ; Équipement et imprévus reçoit ce qui reste de l'ancien total ---- */
+function envCheck(c,r0){
+ r0=r0||refYm();
+ const prevu={};ENV.forEach(([k])=>{prevu[k]=0});
+ (c.depMT||[]).forEach(x=>{if(!(x.montant>0)||!(x.env in prevu))return;const f=freqOf(x);
+  if(f)prevu[x.env]+=x.montant*12/f;else{const k=monthsBetween(r0,x.mois);if(k>=0&&k<12)prevu[x.env]+=x.montant}});
+ const rows=ENV.map(([k,n])=>{const verse=(c.pots[k]||0)*12,cons=k==='equipement'?null:Math.ceil(prevu[k]/12*1.1);
+  return {k,n,verse,prevu:prevu[k],cons,manque:Math.max(0,prevu[k]-verse)}});
+ const tot=envTotal(c),somme=rows.reduce((a,r)=>a+(r.cons||0),0),eq=rows.find(r=>r.k==='equipement');
+ eq.cons=Math.max(0,tot-somme,Math.ceil(eq.prevu/12*1.1));
+ const nouveau=somme+eq.cons;
+ return {rows,tot,nouveau,diff:nouveau-tot,manque:rows.filter(r=>r.manque>0.5)};
+}
 const depMTAt=(c,ym,env)=>(c.depMT||[]).reduce((a,x)=>a+((!env||x.env===env)&&depOcc(x,ym)?x.montant:0),0);
 /* le solde du Livret A réparti entre les enveloppes, au prorata des virements */
 function envSplit(c,total){const t=envTotal(c),o={};ENV.forEach(([k])=>{o[k]=t>0?total*(c.pots[k]||0)/t:total/ENV.length});return o}
@@ -130,7 +186,7 @@ function project(c,o){
  const r=Math.pow(1+rendUse(c)/100,1/12)-1;
  const M=c.maisonOn?maison(c):null;
  const rl=lepUse(c)/12;
- let m=st.matelas,p=st.pea,pr=st.pea,l=st.livret,reach=null,reachIdx=-1,deficit=null,apport=null,secR=0,intCum=0;
+ let pee=M&&c.maisonPee?c.peeSolde||0:0,m=st.matelas,p=st.pea,pr=st.pea,l=st.livret,reach=null,reachIdx=-1,deficit=null,apport=null,secR=0,intCum=0;
  const already=m>=cibleAt(c,st.ym)-0.005,rows=[],bigs=[],eb=envSplit(c,st.livret);
  for(let i=0;i<n;i++){
   const ym=ymAdd(st.ym,i),cible=cibleAt(c,ym);
@@ -155,21 +211,23 @@ function project(c,o){
   m-=depMat;
   if(!already&&reach===null&&m>=cible-0.005){reach=ym;reachIdx=i}
   /* les 24 mois avant l'achat, l'apport est mis à l'abri petit à petit (vendu du PEA vers un livret) : cette part ne rapporte plus */
-  if(M){const k=monthsBetween(ym,c.maisonDate);if(k>=1&&k<=24)secR=Math.min(Math.max(pr,0),Math.max(secR,M.apportPart*(25-k)/24))}
+  /* le PEE (si compté) grossit au même rendement, avec les versements de l'année, et paie l'apport en premier */
+  if(M&&c.maisonPee&&ym<=c.maisonDate)pee=pee*(1+r)+(c.peeAn||0)/12;
+  if(M){const k=monthsBetween(ym,c.maisonDate);if(k>=1&&k<=24)secR=Math.min(Math.max(pr,0),Math.max(secR,Math.max(0,M.apportPart-pee)*(25-k)/24))}
   p+=pe;pr=(pr-secR)*(1+r)+secR+pe;l=ENV.reduce((a,[k])=>a+eb[k],0);
   /* achat : l'apport sort du PEA, le reste éventuel du matelas */
   let out=0,manque=0;
   if(M&&ym===c.maisonDate){
-   const need=M.apportPart,fromP=Math.min(Math.max(p,0),need);
-   p-=fromP;pr=Math.max(0,pr-need);secR=0;manque=need-fromP;m-=manque;out=need;
-   apport={ym,need,fromPea:fromP,fromMat:manque,peaAvant:p0+pe};
+   const need=M.apportPart,fromE=Math.min(pee,need),need2=need-fromE,fromP=Math.min(Math.max(p,0),need2);
+   pee-=fromE;p-=fromP;pr=Math.max(0,pr-need2);secR=0;manque=need2-fromP;m-=manque;out=need2;
+   apport={ym,need,fromPee:fromE,fromPea:fromP,fromMat:manque,peaAvant:p0+pe};
   }
   /* mariage, apport du locatif : sortent du PEA, le manque éventuel du matelas */
   let big=0,bigMat=0;
   [['mariage',mariageOut(c,ym)],['locatif',locOut(c,ym)]].forEach(([kind,need])=>{if(need<=0)return;
    const fromP=Math.min(Math.max(p,0),need),pv=p;p-=fromP;pr=Math.max(0,pr-need);m-=need-fromP;big+=need;bigMat+=need-fromP;
    bigs.push({ym,kind,need,fromPea:fromP,fromMat:need-fromP,peaAvant:pv})});
-  rows.push({ym,matelas:m,pea:p,peaR:pr,livret:l,toPea:pe-(out-manque),toMat:m-m0,toLiv:envTotal(c),cible,scen,apport:out,short,int,intCum,secR,dep,depMat,big,bigMat,env:Object.assign({},eb)});
+  rows.push({ym,matelas:m,pea:p,peaR:pr,livret:l,toPea:pe-(out-manque),toMat:m-m0,toLiv:envTotal(c),cible,scen,apport:out,short,int,intCum,secR,dep,depMat,big,bigMat,pee,env:Object.assign({},eb)});
  }
  return {rows,reach,reachIdx,already,avance,lp,rep,start:st,deficit,apport,bigs,envStart:envSplit(c,st.livret)};
 }
@@ -193,7 +251,7 @@ function deficitWhy(c,ym){
  const e0=enfantMois(c,pv),e1=enfantMois(c,ym);
  if(e1>e0+0.5){const age=Math.round(monthsBetween(c.enfantDate,ym)/12);out.push(e0===0?'ton enfant arrive, il te coûte environ '+money0(e1)+' par mois':'ton enfant a '+age+' ans : sa part passe de '+money0(e0)+' à '+money0(e1)+' par mois ('+(age>=12?'collège, lycée, loisirs, téléphone':age>=6?'école et activités':'école maternelle')+')')}
  const x0=extraIn(c,pv),x1=extraIn(c,ym);
- if(x1<x0-0.5){const t=[];if(pv<=c.mereFin&&ym>c.mereFin)t.push('l\'aide de '+perso('aideDe')+' s\'arrête');if(c.primeOn&&pv<=c.finAlt&&ym>c.finAlt&&!c.primeApres)t.push('la prime d\'activité s\'arrête');out.push((t.join(' et ')||'tes revenus baissent')+' : '+money0(x0-x1)+' de moins par mois')}
+ if(x1<x0-0.5){const t=[];if(pv<=c.mereFin&&ym>c.mereFin)t.push('l\'aide de '+perso('aideDe')+' s\'arrête');if(pv<=c.finAlt&&ym>c.finAlt){if(c.primeOn&&!c.primeApres)t.push('la prime d\'activité s\'arrête');if(impotOf(c)>0)t.push('l\'impôt sur le revenu commence');if(aplApresOf(c)<c.apl)t.push('l\'APL baisse')}out.push((t.join(' et ')||'tes revenus baissent')+' : '+money0(x0-x1)+' de moins par mois')}
  const m0=maisonDelta(c,pv),m1=maisonDelta(c,ym);
  if(m1>m0+0.5)out.push('l\'achat de la maison fait monter ton logement de '+money0(m1-m0)+' par mois');
  {const c2=enfant2Cfg(c),f0=enfantMois(c2,pv),f1=enfantMois(c2,ym);if(f1>f0+0.5)out.push(f0===0?'ton 2e enfant arrive, il te coûte environ '+money0(f1-allocFam(c,ym))+' par mois'+(allocFam(c,ym)>0?', allocations familiales déduites':''):'ton 2e enfant grandit : sa part passe de '+money0(f0)+' à '+money0(f1)+' par mois')}
@@ -249,9 +307,9 @@ function levers(c,keys){
  const out=[],ok=(cc,x)=>feasLong(cc,keys,x||0).ok,with_=o=>Object.assign({},c,o);
  const cc=scenCfg(c,keys),both=cc.maisonOn&&!cc.maisonSeul&&cc.maisonPart===50;
  /* 1. une dépense moyen terme en moins : la plus petite qui suffit */
- (c.depMT||[]).map((x,i)=>({x,i,tot:x.annuel?x.montant*20:x.montant})).filter(o=>o.x.montant>0).sort((a,b)=>a.tot-b.tot).some(({x,i})=>{
+ (c.depMT||[]).map((x,i)=>({x,i,tot:freqOf(x)?x.montant*240/freqOf(x):x.montant})).filter(o=>o.x.montant>0).sort((a,b)=>a.tot-b.tot).some(({x,i})=>{
   const c2=with_({depMT:c.depMT.filter((_,j)=>j!==i)});if(!ok(c2))return false;
-  out.push({ic:'minus',col:'--c-speciaux',e:1,t:'Renoncer à « '+x.nom+' » ('+money0(x.montant)+(x.annuel?' chaque année':' en '+ymLabel(x.mois))+')',s:'Dans Projection, carte Moyen terme. C\'est la plus petite dépense prévue dont l\'absence suffit.',fx:levEffect(c2,keys)});return true});
+  out.push({ic:'minus',col:'--c-speciaux',e:1,t:'Renoncer à « '+x.nom+' » ('+money0(x.montant)+(freqOf(x)?' '+freqTxt(x):' en '+ymLabel(x.mois))+')',s:'Dans Projection, carte Moyen terme. C\'est la plus petite dépense prévue dont l\'absence suffit.',fx:levEffect(c2,keys)});return true});
  /* 2. virer vers le matelas une partie des enveloppes du Livret A */
  const et=envTotal(c);
  if(et>0){const v=bsearch(0,et,x=>{const p=Object.assign({},c.pots);ENV.forEach(([k])=>{p[k]=(c.pots[k]||0)*(1-x/et)});p.matelas=c.pots.matelas+x;return ok(with_({pots:p}))},10);
@@ -324,5 +382,13 @@ function monthFlows(c,ym,full){
  ];
  if(libre>0.5)items.push({k:'libre',n:'Non réparti',v:libre,col:'--faint'});
  return {items:items.filter(i=>i.v>0),revenus:c.salaire+c.apl+xin,epargne:toM+toP+envTotal(c),longTerme:toM+toP,env:envTotal(c),libre};
+}
+/* Taux d'épargne d'un mois : ce qui rentre (aides comprises, impôt déduit), dépenses courantes (avec la moitié de
+   la hausse après l'alternance), puis ce qui reste : projets du Livret A et épargne longue (matelas ou PEA). */
+function tauxAt(c,ym){
+ c=baseCfg(c);
+ const lpc=lpCostAt(c,ym),rev=revenuAt(c,ym)+revPerso(c,ym)+side(c,ym),dep=depTotal(c)+(ym>c.finAlt?trainDeVie(c):0);
+ const env=envTotal(c),lt=c.pots.matelas+c.pots.pea+extraIn(c,ym)-lpc;
+ return {ym,rev,dep,lpc,reste:rev-dep-lpc,env,lt,impot:impotAt(c,ym),taux:rev>0?(env+lt)/rev:0};
 }
 

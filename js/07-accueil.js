@@ -53,12 +53,12 @@ function savingsPlan(c,ym){
  const L=[],add=(k,amt,o)=>{amt=Math.round(amt);if(amt>0)L.push(Object.assign({k,amt},o))};
  const bonus=ym>b.finAlt?bonusApres(b):0;
  const lpCost=lpCostAt(b,ym);
- add('v_sal',b.pots.matelas+bonus-lpCost,{ic:D.ic,col:D.col,txt:'Du salaire vers '+D.n,sub:how+(bonus>0.5?' (dont '+money0(bonus)+' de hausse de salaire)':'')+(lpCost>0.5?' (après '+money0(lpCost)+' de Loca-Pass)':'')});
+ add('v_sal',b.pots.matelas+bonus-lpCost,{ic:D.ic,col:D.col,txt:'Du salaire vers '+D.n,sub:how+(bonus>0.5?' (dont '+money0(bonus)+' venus du CDI)':'')+(lpCost>0.5?' (après '+money0(lpCost)+' de Loca-Pass)':'')});
  add('v_pea',b.pots.pea,{ic:'pea',col:'--c-pea',txt:'Du salaire vers le PEA',sub:how});
- const SH={voyages:'voyages',trains:'trains',speciaux:'mois spéciaux'};
+ const SH={voyages:'voyages',trains:'trains',speciaux:'mois spéciaux',equipement:'équipement'};
  add('v_liv',envTotal(b),{ic:'wallet',col:'--c-env1',txt:'Du salaire vers le Livret A',sub:how+' : '+ENV.filter(([k])=>b.pots[k]>0).map(([k,n])=>(SH[k]||n)+' '+money0(b.pots[k])).join(', ')});
  if(ym<=b.mereFin&&b.mere>0)add('v_mere',b.mere,{ic:'user',col:'--c-mere',txt:'De '+perso('aideDe')+' vers '+D.n,sub:"Dès que l'argent arrive, en fin de mois"});
- if(b.primeOn&&ym>=b.primeDebut&&(ym<=b.finAlt||b.primeApres))add('v_prime',b.prime,{ic:'euro',col:'--c-prime',txt:"De la prime d'activité vers "+D.n,sub:"Dès qu'elle arrive"});
+ if(primeAt(b,ym)>0)add('v_prime',primeAt(b,ym),{ic:'euro',col:'--c-prime',txt:"De la prime d'activité vers "+D.n,sub:"Dès qu'elle arrive"});
  const notes=[];
  if(lpCost>0.5)notes.push('Le remboursement du Loca-Pass ('+money0(lpCost)+' par mois, prélevé à part) vient en plus de tes dépenses : je l\'ai déjà retiré de ton virement du salaire.');
  if(b.primeOn&&ym<b.primeDebut&&b.prime>0)notes.push("La prime d'activité ("+money0(b.prime)+') s\'ajoutera dès '+ymLabel(b.primeDebut)+', vers '+D.n+'.');
@@ -219,6 +219,7 @@ function renderAccueil(){
  {const A=aVenir(c);if(A)g.append(A)}
  {const K=consCard();if(K)g.append(K)}
  g.append(monthCard());
+ g.append(tauxCard(c));
  g.append(card('c12',chead('Tes pots',h('button',{class:'link',type:'button',onclick:openBal,text:'Mettre à jour mes soldes'})),h('p',{class:'sub',text:b.real?'Soldes au '+dateLabel(b.date)+'.':'Soldes de départ.'}),potsGrid(b,c,true)));
  const tip=tipOfMonth(c,now,full);
  g.append(card('tip-card c12',h('div',{class:'eyebrow',text:'Conseil du moment'}),h('p',{style:'font-weight:700;margin-top:6px',text:tip[0]}),h('p',{class:'muted',style:'margin-top:4px;font-size:13.5px',text:tip[1]})));
@@ -277,7 +278,7 @@ function tipOfMonth(c,ym,full){
 const POTS=[
  {k:'matelas',n:'Matelas',col:'--c-matelas',get acc(){return 'LEP chez '+perso('banque')},role:"Les urgences, rien d'autre.",to:'comptes'},
  {k:'pea',n:'PEA',col:'--c-pea',get acc(){return cap1(perso('courtier'))+', ETF monde'},role:'Le long terme : ton patrimoine, ta liberté plus tard.',to:'comptes'},
- {k:'livret',n:'Livret A',col:'--c-env1',acc:'3 enveloppes',role:'Les dépenses prévues dans l\'année : voyages, trains, décembre.',to:'comptes'}
+ {k:'livret',n:'Livret A',col:'--c-env1',acc:ENV.length+' enveloppes',role:'Les dépenses prévues dans l\'année : voyages, trains, décembre, équipement.',to:'comptes'}
 ];
 function potsGrid(b,c,compact){
  const ry=refYm(),F=forecast(c),full=isFull(c,ry,F),sp=savingsPlan(c,ry),pre=!b.real&&ymNow()<c.debutPlan;
@@ -287,7 +288,7 @@ function potsGrid(b,c,compact){
   let mline,aline=p.acc+(opened?'':', à ouvrir');
   if(p.k==='matelas'){mline=full?'Complet':'+'+money0(toMat)+' par mois';if(!full&&F.reach)aline+=' · complet en '+ymShort(F.reach);if(pre)aline='Ton Livret A actuel, à virer sur le LEP en '+MONTHS[ymParts(c.debutPlan)[1]-1]}
   else if(p.k==='pea')mline=toPea>0.5?'+'+money0(toPea)+' par mois':peaFrom?'Versements dès '+ymShort(peaFrom):'Versements après le matelas';
-  else{mline='+'+money0(envTotal(c))+' par mois';if(pre)aline='Repart de zéro en '+MONTHS[ymParts(c.debutPlan)[1]-1]+' : 3 enveloppes'}
+  else{mline='+'+money0(envTotal(c))+' par mois';if(pre)aline='Repart de zéro en '+MONTHS[ymParts(c.debutPlan)[1]-1]+' : '+ENV.length+' enveloppes'}
   let extra=null;
   if(p.k==='matelas')extra=h('div',{class:'bar'},h('i',{style:'width:'+clamp(c.cible>0?b.matelas/c.cible*100:0,0,100)+'%'}));
   if(p.k==='livret'){
@@ -309,3 +310,20 @@ function potsGrid(b,c,compact){
  }));
 }
 
+
+/* ---------- Taux d'épargne : aujourd'hui et après l'alternance (règle de la moitié, aides et impôt compris) ---------- */
+function tauxCard(c){
+ const ry=refYm(),cols=[[ry,'Aujourd\'hui',cap1(ymLabel(ry))]];
+ if(c.primeOn&&c.prime>0&&ry<c.primeDebut&&c.primeDebut<=c.finAlt)cols.push([c.primeDebut,'Avec la prime',cap1(ymLabel(c.primeDebut))]);
+ const ap=ymAdd(c.finAlt,1);if(ap>ry)cols.push([ap,'Après l\'alternance',cap1(ymLabel(ap))+', '+money0(c.salaireApres)+' net']);
+ const T=cols.map(([ym,t,s])=>Object.assign({t,s},tauxAt(c,ym)));
+ const li=(a,v)=>h('li',null,h('span',{text:a}),h('b',{text:v}));
+ const last=T[T.length-1],first=T[0];
+ return cardId('taux','c12',chead('Ton taux d\'épargne',h('span',{class:'pill '+(Math.round(last.taux*100)>=20?'ok':'warn'),text:Math.round(last.taux*100)>=20?(T.length>1?'Au moins 20 % après l\'alternance':'Au moins 20 %'):'Sous les 20 % après l\'alternance'}),'percent','--accent'),
+  h('p',{class:'sub',text:'Ce qui te reste chaque mois après tes dépenses courantes, et la part de tes revenus que tu mets de côté (Livret A compris). La référence courante est 20 %.'}),
+  h('div',{class:'taux'},T.map(x=>h('div',{class:'taux-col'},h('h4',{text:x.t}),h('small',{class:'muted',text:x.s}),
+   h('div',{class:'big',style:'color:var('+(Math.round(x.taux*100)>=20?'--ok':'--warn')+')',text:pct(x.taux)}),
+   h('ul',null,li('Revenus'+(x.impot>0.5?' après impôt':''),money0(x.rev)),li('Dépenses courantes'+(x.lpc>0.5?' et Loca-Pass':''),money0(x.dep+x.lpc)),li('Il te reste',money0(x.reste)),li('Projets du Livret A',money0(x.env)),li('Épargne longue',money0(x.lt)))))),
+  ap>ry?h('p',{class:'hint',style:'margin-top:10px',text:(()=>{const d=revenuAt(c,ap)-revenuAt(c,c.finAlt);
+   return 'Après l\'alternance : '+money0(c.salaireApres)+' de salaire, '+money0(aplApresOf(c))+' d\'APL, '+money0(primeApresOf(c))+' de prime et '+money0(impotOf(c))+' d\'impôt par mois'+(c.aplApres===null||c.impotApres===null||(c.primeApres&&c.primeApresM===null)?' (estimés, à corriger dans Réglages)':'')+'. '+(d>0.5?'Par rapport à ta fin d\'alternance, tes revenus montent de '+money0(d)+' : la moitié va à ton train de vie, l\'autre à l\'épargne.':'Par rapport à ta fin d\'alternance ('+money0(revenuAt(c,c.finAlt))+'), tes revenus baissent de '+money0(-d)+' : c\'est ton épargne qui baisse d\'autant, pas ton train de vie.')})()}):null);
+}
