@@ -49,7 +49,7 @@ function renderConseils(){
    ['percent','Part de tes revenus',pct(fl.revenus>0?sp.total/fl.revenus:0),"Sur "+money0(fl.revenus)+" de revenus : "+pct(fl.revenus>0?sp.long/fl.revenus:0)+" d'épargne et "+pct(fl.revenus>0?sp.env/fl.revenus:0)+" de projets."],
    ['shield','Matelas complet',P.already?'Déjà':P.reach?cap1(ymLabel(F.reach||P.reach)):'Après 24 mois',"Le mois où le LEP atteint "+money0(c.cible)+", soit "+c.cibleMois+" mois de dépenses. Recalculé à chaque mise à jour de tes soldes."],
    ['flow','Ta phase',J.phase===0?'Mise en place':J.phase===1?'Phase 1':'Phase 2',"Mise en place : ouvrir les comptes. Phase 1 : tout ce qui va à l'épargne remplit le matelas. Phase 2, une fois plein : ces mêmes montants partent au PEA."],
-   ['chart','Matelas + PEA en '+ymShort(lr.ym),money0(lr.matelas+(showR?lr.peaR:lr.pea)),showR?"Avec "+pct1(c.rendement)+" % de rendement après inflation, comme dans la Projection.":"En comptant seulement ce que tu verses, comme dans la Projection."]
+   ['chart','Matelas + PEA en '+ymShort(lr.ym),money0(lr.matelas+(showR?lr.peaR:lr.pea)),showR?"Avec "+rendTxt(c)+", comme dans la Projection.":"En comptant seulement ce que tu verses, comme dans la Projection."]
   ];
   g.append(cardId('chiffres','c12',chead("Les chiffres de l'accueil"),h('p',{class:'sub',text:'Ce que veut dire chaque chiffre, avec tes montants actuels.'}),
    h('div',{class:'defs'},D.map(([ic,a,v,t])=>h('div',{class:'def'},h('b',null,badge(ic,'--accent','xs'),a),h('div',{class:'v',text:v}),h('p',{text:t}))))));

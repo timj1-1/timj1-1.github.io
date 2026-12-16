@@ -212,7 +212,7 @@ function renderAccueil(){
   (()=>{const FH=forecast(c,0,heroHz()),lr=FH.rows[FH.rows.length-1],v=r=>r.matelas+(showR?r.peaR:r.pea);const heroBox=h('div',{class:'hc-box'});S.draws.accueil=()=>drawHero(heroBox,FH,showR);
    const seg=h('div',{class:'hc-seg',role:'group','aria-label':'Durée de la courbe'},HERO_HZ.map(([nm,t])=>h('button',{type:'button','aria-pressed':String(heroHz()===nm),text:t,onclick:()=>{try{localStorage.setItem('suivi-hero-hz',String(nm))}catch(e){}S.heroHz=nm;renderAccueil()}})));
    return h('div',{class:'hero-chart hc-wrap'},
-    h('div',{class:'hc-top'},h('span',null,h('b',{style:'font-size:14px;text-align:left;display:inline',text:'Matelas + PEA dans '+HERO_HZ.find(x=>x[0]===heroHz())[2]}),h('br'),showR?'Avec '+pct1(c.rendement)+' % de rendement, comme la Projection':'Sommes versées, comme la Projection'),seg),
+    h('div',{class:'hc-top'},h('span',null,h('b',{style:'font-size:14px;text-align:left;display:inline',text:'Matelas + PEA dans '+HERO_HZ.find(x=>x[0]===heroHz())[2]}),h('br'),showR?'Avec '+rendTxt(c)+', comme la Projection':'Sommes versées, comme la Projection'),seg),
     h('button',{class:'hc-btn',type:'button',onclick:()=>goTo('projection','courbe'),'aria-label':'Matelas et PEA : '+money0(v(lr))+' prévus en '+ymLabel(lr.ym)+'. Voir la projection'},heroBox,h('span',{class:'hc-go',style:'display:block;text-align:right;margin-top:2px',text:'Voir le détail'})));})(),
   frise(c)
  ));

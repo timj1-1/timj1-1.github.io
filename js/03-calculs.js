@@ -29,15 +29,19 @@ const lpCostAt=(c,ym)=>{if(!c.locapass)return 0;const k=monthsBetween(c.demenage
 const refYm=()=>{const n=ymNow();return n<S.cfg.debutPlan?S.cfg.debutPlan:n};
 
 /* ---- Projet enfant : coût mensuel (ta part) selon l'âge, et dépense de naissance ---- */
-function enfantMois(c,ym){
- if(!c.enfantOn||ym<c.enfantDate)return 0;
- const age=monthsBetween(c.enfantDate,ym)/12,k=c.enfantCouts;
+/* d : date d'arrivée (le 2e enfant passe la sienne, sans recopier tous les réglages) */
+function enfantMois(c,ym,on=c.enfantOn,d=c.enfantDate){
+ if(!on||ym<d)return 0;
+ const age=monthsBetween(d,ym)/12,k=c.enfantCouts;
  const tot=age<3?k.b0:age<6?k.b3:age<12?k.b6:k.b12;
  return tot*c.enfantPart/100;
 }
+/* « Enfant à 32 ans » si l'année de naissance est connue, sinon « Enfant en 2032 » */
+const enfantAge=c=>c.enfantNaissance>1900?ymParts(c.enfantDate)[0]-c.enfantNaissance:null;
+const enfantTitre=(c,pre)=>{const a=enfantAge(c);return pre+(a!==null?' à '+a+' ans':' en '+ymParts(c.enfantDate)[0])};
 const ENFANT_NAISSANCE=2000,PRIME_NAISSANCE=1093;
-function enfantPonctuel(c,ym){
- if(!c.enfantOn||ym!==c.enfantDate)return 0;
+function enfantPonctuel(c,ym,on=c.enfantOn,d=c.enfantDate){
+ if(!on||ym!==d)return 0;
  return (ENFANT_NAISSANCE-(c.enfantAides?PRIME_NAISSANCE:0))*c.enfantPart/100;
 }
 /* ---- Projet maison : prêt, frais, coût mensuel de propriétaire (ta part) ---- */
@@ -74,6 +78,12 @@ function chomPerte(c,ym){
 }
 /* intérêts du LEP comptés en euros d'aujourd'hui : taux du LEP moins l'inflation */
 const lepReel=c=>(1+(c.lepTaux||0)/100)/(1+(c.inflation??2)/100)-1;
+/* Bouton « après inflation » de la Projection : coché (par défaut), tout est en euros d'aujourd'hui et les taux sont
+   diminués de l'inflation ; décoché, on prend les taux affichés (PEA avant inflation, LEP à son taux). */
+const avecInfl=()=>typeof S==='undefined'||S.infl!==false;
+const rendUse=c=>avecInfl()?(c.rendement||0):nominalOf(c);
+const lepUse=c=>avecInfl()?lepReel(c):(c.lepTaux||0)/100;
+const rendTxt=c=>pct1(rendUse(c))+' % par an'+(avecInfl()?' après inflation':', sans déduire l\'inflation');
 /* ---- Dépenses moyen terme : une fois, ou chaque année le même mois, payées par une enveloppe du Livret A ---- */
 const depOcc=(x,ym)=>x.montant>0&&(x.mois===ym||(x.annuel&&ym>x.mois&&ym.slice(5)===x.mois.slice(5)));
 const depMTAt=(c,ym,env)=>(c.depMT||[]).reduce((a,x)=>a+((!env||x.env===env)&&depOcc(x,ym)?x.montant:0),0);
@@ -83,8 +93,8 @@ function envSplit(c,total){const t=envTotal(c),o={};ENV.forEach(([k])=>{o[k]=t>0
 const enfant2Cfg=c=>Object.assign({},c,{enfantOn:!!c.enfant2On,enfantDate:c.enfant2Date});
 const ALLOC_2=152.25;
 const allocFam=(c,ym)=>c.enfant2On&&c.enfantOn&&ym>=c.enfant2Date&&monthsBetween(c.enfantDate,ym)<240?ALLOC_2*c.enfantPart/100:0;
-const enfantsMois=(c,ym)=>enfantMois(c,ym)+enfantMois(enfant2Cfg(c),ym)-allocFam(c,ym);
-const enfantsPonctuel=(c,ym)=>enfantPonctuel(c,ym)+enfantPonctuel(enfant2Cfg(c),ym);
+const enfantsMois=(c,ym)=>enfantMois(c,ym)+enfantMois(c,ym,!!c.enfant2On,c.enfant2Date)-allocFam(c,ym);
+const enfantsPonctuel=(c,ym)=>enfantPonctuel(c,ym)+enfantPonctuel(c,ym,!!c.enfant2On,c.enfant2Date);
 /* ---- Mariage ou PACS : ta part du coût, payée par le PEA puis le matelas ---- */
 const mariageOut=(c,ym)=>c.mariageOn&&ym===c.mariageDate?c.mariageCout*c.mariagePart/100:0;
 /* ---- Investissement locatif : prêt, loyer perçu moins les charges ---- */
@@ -117,9 +127,9 @@ function project(c,o){
  const st=o.start||{ym:c.debutPlan,matelas:c.soldeMatelas,pea:c.soldePea,livret:c.soldeLivret};
  const n=o.n||N,extra=o.extra||0;
  const lp=c.locapass?Math.min(c.depot,1200):0,avance=Math.max(0,c.depot-lp),rep=lp/25;
- const r=Math.pow(1+(c.rendement||0)/100,1/12)-1;
+ const r=Math.pow(1+rendUse(c)/100,1/12)-1;
  const M=c.maisonOn?maison(c):null;
- const rl=lepReel(c)/12;
+ const rl=lepUse(c)/12;
  let m=st.matelas,p=st.pea,pr=st.pea,l=st.livret,reach=null,reachIdx=-1,deficit=null,apport=null,secR=0,intCum=0;
  const already=m>=cibleAt(c,st.ym)-0.005,rows=[],bigs=[],eb=envSplit(c,st.livret);
  for(let i=0;i<n;i++){
@@ -172,7 +182,7 @@ function current(){
 /* Prévision recalée sur le dernier solde saisi. */
 function scenOverlay(c,ks){return ks.length===1?{keys:ks,name:scenName(c,ks[0]),col:SCEN.find(x=>x[0]===ks[0])[2]}:{keys:ks,name:ks.map(k=>scenName(c,k).replace(/ \(\+.*\)$/,'')).join(' + '),col:'--ink',dash:true}}
 const SCEN=[['enfant','enfantOn','--c-enfant'],['maison','maisonOn','--c-maison'],['side','sideOn','--c-side'],['salaire','salOn','--c-sal2'],['loyer','loyerOn','--c-voyages'],['voiture','voitureOn','--c-env1'],['chomage','chomOn','--c-env4'],['enfant2','enfant2On','--c-enfant2'],['mariage','mariageOn','--c-mariage'],['locatif','locOn','--c-loc']];
-const scenName=(c,k)=>k==='enfant2'?'2e enfant':k==='mariage'?'Mariage':k==='locatif'?'Locatif':k==='enfant'?'Enfant à '+(ymParts(c.enfantDate)[0]-c.enfantNaissance)+' ans':k==='maison'?(c.maisonSeul?'Maison seul':'Maison à deux'):k==='salaire'?'Salaire à '+money0(c.salMontant)+' dès '+ymShort(c.salDate):k==='loyer'?'Loyer +'+money0(c.loyerHausse):k==='voiture'?'Voiture':k==='chomage'?'Sans emploi '+c.chomMois+' mois':'Revenus en plus (+'+money0(sideTotal(c))+')';
+const scenName=(c,k)=>k==='enfant2'?'2e enfant':k==='mariage'?'Mariage':k==='locatif'?'Locatif':k==='enfant'?enfantTitre(c,'Enfant'):k==='maison'?(c.maisonSeul?'Maison seul':'Maison à deux'):k==='salaire'?'Salaire à '+money0(c.salMontant)+' dès '+ymShort(c.salDate):k==='loyer'?'Loyer +'+money0(c.loyerHausse):k==='voiture'?'Voiture':k==='chomage'?'Sans emploi '+c.chomMois+' mois':'Revenus en plus (+'+money0(sideTotal(c))+')';
 function scenCfg(c,keys){return Object.assign({},c,{enfantOn:keys.includes('enfant'),maisonOn:keys.includes('maison'),sideOn:keys.includes('side')&&sideTotal(c)>0,salOn:keys.includes('salaire'),loyerOn:keys.includes('loyer'),voitureOn:keys.includes('voiture'),chomOn:keys.includes('chomage'),enfant2On:keys.includes('enfant2'),mariageOn:keys.includes('mariage'),locOn:keys.includes('locatif')})}
 const baseCfg=c=>scenCfg(c,[]);
 const activeScen=c=>SCEN.filter(([k,f])=>c[f]&&(k!=='side'||sideTotal(c)>0)).map(x=>x[0]);

@@ -175,7 +175,7 @@ function drawProjection(box,sumEl,bilanEl){
   const tot=last.matelas+last.pea,totR=last.matelas+last.peaR,livVerse=envTotal(c)*n;
   const tile=(lab,val,col,sub)=>h('div',{class:'bt',style:'--bc:var('+col+')'},h('span',{text:lab}),h('b',{text:money0(val)}),sub?h('em',{text:sub}):null);
   bilanEl.replaceChildren(
-   h('div',{class:'bt main'},h('span',{text:'Total mis de côté'}),h('b',{text:money0(showR?totR:tot)}),h('em',{text:showR?'matelas + PEA, avec '+pct1(c.rendement)+' % par an après inflation, en euros d\'aujourd\'hui':'matelas + PEA, sans rendement'})),
+   h('div',{class:'bt main'},h('span',{text:'Total mis de côté'}),h('b',{text:money0(showR?totR:tot)}),h('em',{text:showR?'matelas + PEA, avec '+rendTxt(c)+(avecInfl()?', en euros d\'aujourd\'hui':''):'matelas + PEA, sans rendement'})),
    tile('Matelas',last.matelas,'--c-matelas',last.matelas>=c.cible-0.5?'complet':'en cours'),
    tile('PEA versé',last.pea,'--c-pea',showR?'≈ '+money0(last.peaR)+' avec rendement':null),
    (c.depMT||[]).length?tile('Livret A',last.livret,'--c-voyages','après tes dépenses prévues ('+money0(P.rows.reduce((a,r)=>a+r.dep,0))+')'):tile('Livret A versé',livVerse,'--c-voyages','pour tes 3 enveloppes')
@@ -183,7 +183,7 @@ function drawProjection(box,sumEl,bilanEl){
   if(OV.length){
    const bt=last.matelas+(showR?last.peaR:last.pea);
    bilanEl.append(h('div',{class:'vers'},
-    h('div',{class:'vers-h'},badge('flag','--accent','xs'),h('b',{text:'Tes scénarios dans '+hzT+(showR?', avec '+pct1(c.rendement)+' % par an après inflation':', sommes versées')})),
+    h('div',{class:'vers-h'},badge('flag','--accent','xs'),h('b',{text:'Tes scénarios dans '+hzT+(showR?', avec '+rendTxt(c):', sommes versées')})),
     h('div',{class:'vers-l'},OV.map(o=>{const v=o.val(o.P.rows[n-1]),d=v-bt;
      return h('div',{class:'scmp'},
       h('div',{class:'scmp-p'},h('span',{class:'muted',text:'Projets cochés :'}),o.keys.map(k=>{const col=SCEN.find(x=>x[0]===k)[2];return h('span',{class:'pill',style:'background:color-mix(in srgb,var('+col+') 16%,transparent);color:var('+col+');font-weight:700',text:scenName(c,k)})}),h('span',{class:'pill '+(o.f.ok?'ok':'bad'),text:o.f.ok?'Finançable':'Pas finançable tel quel'})),
@@ -205,7 +205,7 @@ function drawProjection(box,sumEl,bilanEl){
   if(last.ym>c.finAlt)notes.push("Après "+ymLabel(c.finAlt)+" : salaire de "+money0(c.salaireApres)+", plus d'aide de "+perso('aideDe')+".")
   if(false&&P.apport)notes.push('Achat de la maison en '+ymLabel(P.apport.ym)+' : '+money0(P.apport.need)+" d'apport pour toi, pris sur le PEA"+(P.apport.fromMat>0.5?' ('+money0(P.apport.fromPea)+') et le matelas ('+money0(P.apport.fromMat)+')':'')+'.');
   if(false&&P.deficit)notes.push('Attention : à partir de '+ymLabel(P.deficit.ym)+', il manque environ '+money0(P.deficit.v)+' par mois. Le matelas finance la différence.');
-  notes.push("Intérêts du LEP comptés après inflation. Livret A sans intérêts.");
+  notes.push(avecInfl()?"Intérêts du LEP comptés après inflation. Livret A sans intérêts.":"Sans déduire l'inflation : PEA à "+pct1(nominalOf(c))+" % et LEP à "+pct1(c.lepTaux)+" %, mais salaire et dépenses restent aux prix d'aujourd'hui, donc les montants paraissent plus gros qu'ils ne le seront vraiment. Livret A sans intérêts.");
   bilanEl.append(h('p',{class:'hint bnote',text:notes.join(' ')}));
  }
 }

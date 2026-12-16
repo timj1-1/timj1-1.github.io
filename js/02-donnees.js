@@ -40,16 +40,16 @@ const DEF={
 const N=24;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const UI_KEY='suivi-ui';
-const saveUI=()=>{try{localStorage.setItem(UI_KEY,JSON.stringify({showR:S.showR,ltM:S.ltM,ltY:S.ltY}))}catch(e){}};
+const saveUI=()=>{try{localStorage.setItem(UI_KEY,JSON.stringify({infl:S.infl,ltM:S.ltM,ltY:S.ltY}))}catch(e){}};
 const PERSO_DEF={employeur:'ton employeur',aideDe:'ta famille',banque:'ta banque',courtier:'ton courtier',ville:'',participation:'',conseiller:''};
 const perso=k=>{const p=(typeof S!=='undefined'&&S.cfg&&S.cfg.perso)||{};return typeof p[k]==='string'&&p[k]?p[k]:PERSO_DEF[k]};
 /* démarches et événements personnels, dans les données (perso.demarches, perso.events) */
 const persoDem=()=>{const d=S.cfg&&S.cfg.perso&&S.cfg.perso.demarches;return Array.isArray(d)?d:[]};
 const persoEv=()=>{const d=S.cfg&&S.cfg.perso&&S.cfg.perso.events;return Array.isArray(d)?d:[]};
 const given=()=>{const g=S.cfg&&S.cfg.perso&&S.cfg.perso.given;return Array.isArray(g)?g:[]};
-const S={horizon:24,cfg:clone(DEF),bal:[],todo:{},free:{},view:'accueil',extra:0,showR:true,phase2:false,ltM:null,ltY:10,draws:{}};
+const S={horizon:24,cfg:clone(DEF),bal:[],todo:{},free:{},view:'accueil',extra:0,showR:true,infl:true,phase2:false,ltM:null,ltY:10,draws:{}};
 
-try{const u=JSON.parse(localStorage.getItem(UI_KEY)||'{}');if(typeof u.showR==='boolean')S.showR=u.showR;if(u.ltM>=50&&u.ltM<=1000)S.ltM=Math.round(u.ltM/10)*10;if(u.ltY>=5&&u.ltY<=25)S.ltY=Math.round(u.ltY)}catch(e){}
+try{const u=JSON.parse(localStorage.getItem(UI_KEY)||'{}');if(typeof u.infl==='boolean')S.infl=u.infl;if(u.ltM>=50&&u.ltM<=1000)S.ltM=Math.round(u.ltM/10)*10;if(u.ltY>=5&&u.ltY<=25)S.ltY=Math.round(u.ltY)}catch(e){}
 function mergeCfg(raw){
  const c=clone(DEF);
  if(!raw||typeof raw!=='object')return c;
@@ -65,7 +65,7 @@ function mergeCfg(raw){
  ['mereFin','primeDebut','debutPlan','demenagement','entree','finAlt'].forEach(k=>{if(validYm(raw[k]))c[k]=raw[k]});
  ['primeOn','locapass','sideOn','enfantOn','enfantAides','maisonOn','salOn','maisonSeul','loyerOn','voitureOn','chomOn','enfant2On','mariageOn','locOn'].forEach(k=>{if(typeof raw[k]==='boolean')c[k]=raw[k]});
  ['sideDebut','enfantDate','maisonDate','salDate','loyerDate','voitureDate','chomDate','enfant2Date','mariageDate','locDate'].forEach(k=>{if(validYm(raw[k]))c[k]=raw[k]});
- [['sideAmt',1e5],['salMontant',1e6],['salPart',100],['enfantPart',100],['maisonPrix',5e6],['maisonPart',100],['maisonApport',100],['maisonNotaire',20],['maisonGarantie',10],['maisonTaux',15],['maisonDuree',30],['maisonAssur',3],['maisonTaxe',1e5],['maisonEntretien',10],['lepTaux',10],['loyerHausse',1e5],['voiturePrix',1e6],['voitureMois',1e5],['chomMois',24],['chomTaux',100],['mariageCout',1e6],['mariagePart',100],['locPrix',5e6],['locApport',100],['locNotaire',20],['locTaux',15],['locDuree',30],['locAssur',3],['locLoyer',1e5],['locCharges',100]].forEach(([k,mx])=>{if(num(raw[k],mx))c[k]=raw[k]});
+ [['sideAmt',1e5],['salMontant',1e6],['salPart',100],['enfantPart',100],['enfantNaissance',2100],['maisonPrix',5e6],['maisonPart',100],['maisonApport',100],['maisonNotaire',20],['maisonGarantie',10],['maisonTaux',15],['maisonDuree',30],['maisonAssur',3],['maisonTaxe',1e5],['maisonEntretien',10],['lepTaux',10],['loyerHausse',1e5],['voiturePrix',1e6],['voitureMois',1e5],['chomMois',24],['chomTaux',100],['mariageCout',1e6],['mariagePart',100],['locPrix',5e6],['locApport',100],['locNotaire',20],['locTaux',15],['locDuree',30],['locAssur',3],['locLoyer',1e5],['locCharges',100]].forEach(([k,mx])=>{if(num(raw[k],mx))c[k]=raw[k]});
  if(Array.isArray(raw.depMT))c.depMT=raw.depMT.filter(x=>x&&typeof x==='object'&&validYm(x.mois)).slice(0,40).map(x=>({nom:typeof x.nom==='string'?x.nom.slice(0,40):'Dépense',montant:num(x.montant,1e6)?x.montant:0,mois:x.mois,env:['voyages','trains','speciaux'].includes(x.env)?x.env:'voyages',annuel:x.annuel===true}));
  if(Array.isArray(raw.revenus))c.revenus=raw.revenus.filter(x=>x&&typeof x==='object').slice(0,12).map(x=>({nom:typeof x.nom==='string'?x.nom.slice(0,40):'Revenu',montant:num(x.montant,1e5)?x.montant:0,debut:validYm(x.debut)?x.debut:'2027-01',fin:validYm(x.fin)?x.fin:''}));
  if(Array.isArray(raw.sources))c.sources=raw.sources.filter(x=>x&&typeof x==='object').slice(0,12).map(x=>({nom:typeof x.nom==='string'?x.nom.slice(0,40):'Revenu',montant:num(x.montant,1e5)?x.montant:0,debut:validYm(x.debut)?x.debut:'2027-03',fin:validYm(x.fin)?x.fin:''}));
