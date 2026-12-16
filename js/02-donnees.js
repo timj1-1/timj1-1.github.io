@@ -5,9 +5,11 @@ const CATS=[['logement','Logement'],['alim','Alimentation et restos'],['loisirs'
 const DEF={
  salaire:1600,apl:0,mere:0,mereFin:'2028-10',prime:0,primeDebut:'2027-03',primeOn:false,
  cats:{logement:700,alim:300,loisirs:150,sante:50,abo:40,transport:50,achats:60,divers:30,banque:5},
- pots:{matelas:100,pea:0,voyages:50,trains:30,speciaux:40},
- cfgV:3,cibleMois:3,cible:4750,debutPlan:'2027-01',soldeMatelas:0,soldeLivret:0,soldePea:0,
- demenagement:'2027-03',depot:1500,locapass:true,rendement:4,inflation:2,jourPaie:0,jourRappel:1,entree:'2026-11',finAlt:'2028-10',salaireApres:1700,primeApres:true,
+ pots:{matelas:100,pea:0,voyages:50,trains:30,speciaux:40,equipement:0},
+ cfgV:4,cibleMois:3,cible:4750,debutPlan:'2027-01',soldeMatelas:0,soldeLivret:0,soldePea:0,
+ demenagement:'2027-03',depot:1500,locapass:true,rendement:4,inflation:2.8,jourPaie:0,jourRappel:1,entree:'2026-11',finAlt:'2028-10',salaireApres:1700,primeApres:true,
+ /* après l'alternance : APL, prime d'activité et impôt par mois ; null = estimés selon le salaire de CDI */
+ aplApres:null,primeApresM:null,impotApres:null,
  /* revenu complémentaire */
  sideOn:false,sideAmt:100,sideDebut:'2027-03',
  sources:[{nom:'Revenu à côté',montant:100,debut:'2027-03',fin:''}],
@@ -20,6 +22,8 @@ const DEF={
  /* projet maison à deux */
  maisonOn:false,maisonDate:'2032-03',maisonPrix:200000,maisonPart:50,maisonApport:10,maisonNotaire:7.5,maisonGarantie:1.5,
  maisonTaux:3.9,maisonDuree:25,maisonAssur:0.30,maisonTaxe:1100,maisonEntretien:1,
+ /* épargne salariale (PEE) comptée dans l'apport : solde aujourd'hui et versements par an */
+ maisonPee:false,peeSolde:0,peeAn:0,
  /* intérêts du LEP (taux affiché, avant inflation) */
  lepTaux:2.5,
  /* revenus réguliers ajoutés par toi, comptés dans le plan (vers le matelas, comme l'aide familiale) */
@@ -38,6 +42,7 @@ const DEF={
  perso:{}
 };
 const N=24;
+const ENV_KEYS=['voyages','trains','speciaux','equipement'];
 const clone=o=>JSON.parse(JSON.stringify(o));
 const UI_KEY='suivi-ui';
 const saveUI=()=>{try{localStorage.setItem(UI_KEY,JSON.stringify({infl:S.infl,ltM:S.ltM,ltY:S.ltY}))}catch(e){}};
@@ -58,15 +63,18 @@ function mergeCfg(raw){
  if(!num(raw.soldeLivret,1e7)&&(num(raw.soldeVoyages,1e7)||num(raw.soldeSpeciaux,1e7)))c.soldeLivret=(raw.soldeVoyages||0)+(raw.soldeSpeciaux||0);
  if(num(raw.rendement,15))c.rendement=raw.rendement;
  if(num(raw.inflation,20))c.inflation=raw.inflation;
+ /* v4 : l'inflation par défaut passe de 2 % à 2,8 % (prévision de décembre 2026) */
+ if(!(raw.cfgV>=4)&&raw.inflation===2)c.inflation=2.8;
+ ['aplApres','primeApresM','impotApres'].forEach(k=>{if(num(raw[k],1e5))c[k]=raw[k]});
  if(Number.isInteger(raw.jourPaie)&&raw.jourPaie>=0&&raw.jourPaie<=31)c.jourPaie=raw.jourPaie;
  if(Number.isInteger(raw.jourRappel)&&raw.jourRappel>=1&&raw.jourRappel<=28)c.jourRappel=raw.jourRappel;
  if(num(raw.salaireApres,1e6))c.salaireApres=raw.salaireApres;
  if(typeof raw.primeApres==='boolean')c.primeApres=raw.primeApres;
  ['mereFin','primeDebut','debutPlan','demenagement','entree','finAlt'].forEach(k=>{if(validYm(raw[k]))c[k]=raw[k]});
- ['primeOn','locapass','sideOn','enfantOn','enfantAides','maisonOn','salOn','maisonSeul','loyerOn','voitureOn','chomOn','enfant2On','mariageOn','locOn'].forEach(k=>{if(typeof raw[k]==='boolean')c[k]=raw[k]});
+ ['primeOn','locapass','sideOn','enfantOn','enfantAides','maisonOn','salOn','maisonSeul','loyerOn','voitureOn','chomOn','enfant2On','mariageOn','locOn','maisonPee'].forEach(k=>{if(typeof raw[k]==='boolean')c[k]=raw[k]});
  ['sideDebut','enfantDate','maisonDate','salDate','loyerDate','voitureDate','chomDate','enfant2Date','mariageDate','locDate'].forEach(k=>{if(validYm(raw[k]))c[k]=raw[k]});
- [['sideAmt',1e5],['salMontant',1e6],['salPart',100],['enfantPart',100],['enfantNaissance',2100],['maisonPrix',5e6],['maisonPart',100],['maisonApport',100],['maisonNotaire',20],['maisonGarantie',10],['maisonTaux',15],['maisonDuree',30],['maisonAssur',3],['maisonTaxe',1e5],['maisonEntretien',10],['lepTaux',10],['loyerHausse',1e5],['voiturePrix',1e6],['voitureMois',1e5],['chomMois',24],['chomTaux',100],['mariageCout',1e6],['mariagePart',100],['locPrix',5e6],['locApport',100],['locNotaire',20],['locTaux',15],['locDuree',30],['locAssur',3],['locLoyer',1e5],['locCharges',100]].forEach(([k,mx])=>{if(num(raw[k],mx))c[k]=raw[k]});
- if(Array.isArray(raw.depMT))c.depMT=raw.depMT.filter(x=>x&&typeof x==='object'&&validYm(x.mois)).slice(0,40).map(x=>({nom:typeof x.nom==='string'?x.nom.slice(0,40):'Dépense',montant:num(x.montant,1e6)?x.montant:0,mois:x.mois,env:['voyages','trains','speciaux'].includes(x.env)?x.env:'voyages',annuel:x.annuel===true}));
+ [['sideAmt',1e5],['salMontant',1e6],['salPart',100],['enfantPart',100],['enfantNaissance',2100],['maisonPrix',5e6],['maisonPart',100],['maisonApport',100],['maisonNotaire',20],['maisonGarantie',10],['maisonTaux',15],['maisonDuree',30],['maisonAssur',3],['maisonTaxe',1e5],['maisonEntretien',10],['lepTaux',10],['loyerHausse',1e5],['voiturePrix',1e6],['voitureMois',1e5],['chomMois',24],['chomTaux',100],['mariageCout',1e6],['mariagePart',100],['locPrix',5e6],['locApport',100],['locNotaire',20],['locTaux',15],['locDuree',30],['locAssur',3],['locLoyer',1e5],['locCharges',100],['peeSolde',1e7],['peeAn',1e6]].forEach(([k,mx])=>{if(num(raw[k],mx))c[k]=raw[k]});
+ if(Array.isArray(raw.depMT))c.depMT=raw.depMT.filter(x=>x&&typeof x==='object'&&validYm(x.mois)).slice(0,40).map(x=>({nom:typeof x.nom==='string'?x.nom.slice(0,40):'Dépense',montant:num(x.montant,1e6)?x.montant:0,mois:x.mois,env:ENV_KEYS.includes(x.env)?x.env:'voyages',freq:[0,12,24].includes(x.freq)?x.freq:x.annuel===true?12:0}));
  if(Array.isArray(raw.revenus))c.revenus=raw.revenus.filter(x=>x&&typeof x==='object').slice(0,12).map(x=>({nom:typeof x.nom==='string'?x.nom.slice(0,40):'Revenu',montant:num(x.montant,1e5)?x.montant:0,debut:validYm(x.debut)?x.debut:'2027-01',fin:validYm(x.fin)?x.fin:''}));
  if(Array.isArray(raw.sources))c.sources=raw.sources.filter(x=>x&&typeof x==='object').slice(0,12).map(x=>({nom:typeof x.nom==='string'?x.nom.slice(0,40):'Revenu',montant:num(x.montant,1e5)?x.montant:0,debut:validYm(x.debut)?x.debut:'2027-03',fin:validYm(x.fin)?x.fin:''}));
  else if(num(raw.sideAmt,1e5))c.sources=[{nom:'Revenu à côté',montant:raw.sideAmt,debut:validYm(raw.sideDebut)?raw.sideDebut:'2027-03',fin:''}];
@@ -81,10 +89,10 @@ function mergeCfg(raw){
   if(p.participation&&!validYm(p.participation))delete p.participation;
   if(Array.isArray(raw.perso.given))p.given=raw.perso.given.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string').slice(0,20).map(x=>[x[0].slice(0,20),x[1].slice(0,120)]);
   const str=(v,n)=>typeof v==='string'?v.slice(0,n):undefined,day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:undefined;
-  if(Array.isArray(raw.perso.demarches))p.demarches=raw.perso.demarches.filter(x=>x&&typeof x.k==='string'&&typeof x.txt==='string').slice(0,40).map(x=>{
+  if(Array.isArray(raw.perso.demarches))p.demarches=raw.perso.demarches.filter(x=>x&&typeof x.k==='string'&&typeof x.txt==='string').slice(0,80).map(x=>{
    const o={k:x.k.slice(0,30),txt:x.txt.slice(0,200),ic:str(x.ic,20)||'clipboard',col:/^--[a-z0-9-]+$/.test(x.col||'')?x.col:'--accent',g:str(x.g,12)||'now'};
    if(str(x.sub,400))o.sub=x.sub.slice(0,400);if(str(x.gain,80))o.gain=x.gain.slice(0,80);if(day(x.due))o.due=x.due;if(x.pre===true)o.pre=true;return o});
-  if(Array.isArray(raw.perso.events))p.events=raw.perso.events.filter(x=>x&&validYm(x.ym)&&typeof x.txt==='string'&&['alert','action','money','goal','info'].includes(x.kind)).slice(0,40).map(x=>{
+  if(Array.isArray(raw.perso.events))p.events=raw.perso.events.filter(x=>x&&validYm(x.ym)&&typeof x.txt==='string'&&['alert','action','money','goal','info'].includes(x.kind)).slice(0,80).map(x=>{
    const o={ym:x.ym,txt:x.txt.slice(0,300),kind:x.kind};
    if(Array.isArray(x.tasks))o.tasks=x.tasks.filter(t=>typeof t==='string').slice(0,12).map(t=>t.slice(0,30));if(day(x.day))o.day=x.day;if(str(x.s,40))o.s=x.s.slice(0,40);if(str(x.ic,20))o.ic=x.ic.slice(0,20);return o});
   c.perso=p}

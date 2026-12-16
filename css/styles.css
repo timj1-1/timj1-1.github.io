@@ -566,3 +566,20 @@ html.locked body>header,html.locked body>nav,html.locked body>main{visibility:hi
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .toast.bad{background:var(--bad);color:#fff}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
+/* enveloppe Équipement et imprévus, contrôle des enveloppes, taux d'épargne */
+:root{--c-env5:#0f766e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--c-env5:#5eead4}}
+:root[data-theme="dark"]{--c-env5:#5eead4}
+.tbl-wrap{overflow-x:auto;margin:4px 0 8px}
+.envchk{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.envchk th,.envchk td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.envchk th[scope="row"],.envchk thead th:first-child{text-align:left;font-weight:500}
+.envchk thead th{color:var(--muted);font-weight:500;font-size:12.5px}
+.taux{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.taux-col{border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.taux-col h4{margin:0 0 2px;font-size:14px}
+.taux-col .big{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;margin:4px 0}
+.taux-col ul{list-style:none;padding:0;margin:8px 0 0;font-size:13.5px}
+.taux-col li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-variant-numeric:tabular-nums}
+.taux-col li span{color:var(--muted)}
+.fld>small.muted{display:block;font-size:12px;line-height:1.35;margin-top:4px}

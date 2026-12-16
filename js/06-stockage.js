@@ -112,7 +112,7 @@ async function exportBackup(msg){
 function readBackup(file){
  return new Promise(res=>{
   const fr=new FileReader();
-  fr.onload=()=>{try{const o=JSON.parse(fr.result),d=o&&o.app==='suivi-budget'&&o.data;res(d&&d.cfg&&typeof d.cfg==='object'?{when:o.exported||'',d}:null)}catch(e){res(null)}};
+  fr.onload=()=>{try{const o=JSON.parse(fr.result);if(o&&o.app==='suivi-budget'&&o.ajout&&typeof o.ajout==='object')return res({ajout:o.ajout});const d=o&&o.app==='suivi-budget'&&o.data;res(d&&d.cfg&&typeof d.cfg==='object'?{when:o.exported||'',d}:null)}catch(e){res(null)}};
   fr.onerror=()=>res(null);fr.readAsText(file);
  });
 }
@@ -219,4 +219,15 @@ function signOutFb(){if(fbAuth)fbAuth.signOut()}
 function renderAccount(){
  const b=$('acct-btn');if(b)b.hidden=!(fbOn()&&!S.user);
  if(S.view==='reglages'&&typeof renderReglages==='function')renderReglages();else if(S.dirty)S.dirty.reglages=true;
+}
+
+/* Fichier d'ajout {app:'suivi-budget',ajout:{demarches,events}} : ajoute des démarches et des événements personnels
+   (une démarche de même clé est remplacée), sans toucher au reste des données. Validé comme le reste par mergeCfg. */
+function applyAjout(a){
+ const cur=S.cfg.perso||{},chk=mergeCfg({perso:{demarches:Array.isArray(a.demarches)?a.demarches:[],events:Array.isArray(a.events)?a.events:[]}}).perso;
+ const nd=chk.demarches||[],ne=chk.events||[],od=cur.demarches||[],oe=cur.events||[];
+ const dem=od.filter(x=>!nd.some(y=>y.k===x.k)).concat(nd),ev=oe.concat(ne.filter(e=>!oe.some(x=>x.ym===e.ym&&x.txt===e.txt)));
+ S.cfg.perso=Object.assign({},cur,{demarches:dem.slice(0,80),events:ev.slice(0,80)});
+ saveCfg();
+ return {dem:nd.length,ev:ne.length};
 }

@@ -28,7 +28,7 @@ function curveWhy(c,P,i){
  if(r.depMat>0.5)out.push((c.depMT||[]).filter(x=>depOcc(x,ym)).map(x=>x.nom+' ('+money0(x.montant)+')').join(', ')+' : l\'enveloppe ne suffit pas, '+money0(r.depMat)+' pris sur le matelas');
  if(c.primeOn&&c.prime>0&&ym===c.primeDebut)out.push('Prime d\'activité : +'+money0(c.prime)+' par mois');
  if(c.mere>0&&ym===ymAdd(c.mereFin,1))out.push('Fin de l\'aide de '+perso('aideDe')+' : −'+money0(c.mere)+' par mois');
- if(ym===ymAdd(c.finAlt,1)){const d=bonusApres(c);out.push('Salaire de CDI à '+money0(c.salaireApres)+' : '+(d>=0?'+':'−')+money0(Math.abs(d))+' par mois épargnés'+(c.primeOn&&!c.primeApres?', et fin de la prime d\'activité':''))}
+ if(ym===ymAdd(c.finAlt,1)){const d=revenuAt(c,ym)-revenuAt(c,c.finAlt);out.push('Salaire de CDI à '+money0(c.salaireApres)+', aides et impôt compris : '+(d>=0?'+':'−')+money0(Math.abs(d))+' par mois de revenus'+(d>0.5?', dont la moitié épargnée':', pris sur l\'épargne'))}
  if(P.lp>0){const k=monthsBetween(c.demenagement,ym);if(k===3)out.push('Remboursement du Loca-Pass : −'+money0(P.rep)+' par mois pendant 25 mois');if(k===28)out.push('Loca-Pass remboursé : +'+money0(P.rep)+' par mois')}
  (c.revenus||[]).forEach(x=>{if(!(x.montant>0))return;if(x.debut===ym)out.push((x.nom||'Revenu')+' : +'+money0(x.montant)+' par mois');if(x.fin&&ymAdd(x.fin,1)===ym)out.push('Fin de « '+(x.nom||'revenu')+' » : −'+money0(x.montant)+' par mois')});
  if(P.reach===ym)out.push('Matelas complet : le surplus part au PEA');
@@ -202,7 +202,7 @@ function drawProjection(box,sumEl,bilanEl){
   }
   const notes=[];
   const pAlt=P.rows.find(r=>r.ym===c.finAlt),pPost=P.rows[P.rows.length-1];
-  if(last.ym>c.finAlt)notes.push("Après "+ymLabel(c.finAlt)+" : salaire de "+money0(c.salaireApres)+", plus d'aide de "+perso('aideDe')+".")
+  if(last.ym>c.finAlt)notes.push("Après "+ymLabel(c.finAlt)+" : salaire de "+money0(c.salaireApres)+", plus d'aide de "+perso('aideDe')+", APL et prime d'activité réduites, impôt sur le revenu ("+money0(impotOf(c))+" par mois).")
   if(false&&P.apport)notes.push('Achat de la maison en '+ymLabel(P.apport.ym)+' : '+money0(P.apport.need)+" d'apport pour toi, pris sur le PEA"+(P.apport.fromMat>0.5?' ('+money0(P.apport.fromPea)+') et le matelas ('+money0(P.apport.fromMat)+')':'')+'.');
   if(false&&P.deficit)notes.push('Attention : à partir de '+ymLabel(P.deficit.ym)+', il manque environ '+money0(P.deficit.v)+' par mois. Le matelas finance la différence.');
   notes.push(avecInfl()?"Intérêts du LEP comptés après inflation. Livret A sans intérêts.":"Sans déduire l'inflation : PEA à "+pct1(nominalOf(c))+" % et LEP à "+pct1(c.lepTaux)+" %, mais salaire et dépenses restent aux prix d'aujourd'hui, donc les montants paraissent plus gros qu'ils ne le seront vraiment. Livret A sans intérêts.");

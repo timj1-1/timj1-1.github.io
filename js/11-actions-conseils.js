@@ -79,7 +79,7 @@ function renderConseils(){
 
  const accts=[
   {n:'LEP',ic:'shield',col:'--c-matelas',rate:'2,5 % net',t:["Pour le matelas. Disponible à tout moment, sans impôt, plafond de 10 000 €.","Réservé aux revenus modestes. Ton salaire d'apprenti est exonéré d'impôt, tu devrais y avoir droit avec ton avis d'imposition."]},
-  {n:'Livret A',ic:'wallet',col:'--c-env1',rate:'1,7 % net',t:["Pour tes 3 enveloppes : voyages et week-ends, trains vers le Sud, mois spéciaux. De l'argent prévu pour être dépensé dans l'année.","Un seul Livret A pour tout ça, l'app estime la part de chaque enveloppe."]},
+  {n:'Livret A',ic:'wallet',col:'--c-env1',rate:'1,7 % net',t:["Pour tes 4 enveloppes : voyages et week-ends, trains vers le Sud, mois spéciaux, équipement et imprévus. De l'argent prévu pour être dépensé dans l'année.","Un seul Livret A pour tout ça, l'app estime la part de chaque enveloppe."]},
   {n:'PEA',ic:'pea',col:'--c-pea',rate:'Long terme',t:["Pour ton apport immobilier, dans plus de 10 ans. Investi sur un ETF monde : ça monte et ça baisse à court terme.","Après 5 ans, les gains ne sont plus soumis à l'impôt sur le revenu, seuls les prélèvements sociaux restent dus. "+(perso('courtier')==='Trade Republic'?"Trade Republic : pas de frais de garde, plan d'investissement gratuit.":"Choisis un courtier sans frais de garde, avec un plan d'investissement gratuit.")]},
   {n:'PEE '+(perso('employeur')===PERSO_DEF.employeur?'de ton entreprise':perso('employeur')),ic:'lock',col:'--c-speciaux',rate:'Pas de versement',t:["Sans abondement, verser sur le PEE n'apporte rien de plus que le PEA, et l'argent est bloqué 5 ans.","La participation, elle, est un bonus : tu choisis où elle va quand elle arrive."]}
  ];
@@ -95,7 +95,7 @@ function drawSankey(box){
  const src=[{k:'sal',n:'Salaire',v:c.salaire,col:'--c-sal'}];
  if(c.apl>0)src.push({k:'apl',n:'APL',v:c.apl,col:'--c-apl'});
  if(c.mere>0&&ym<=c.mereFin)src.push({k:'mere',n:cap1(perso('aideDe')),v:c.mere,col:'--c-mere'});
- if(c.primeOn&&c.prime>0&&ym>=c.primeDebut&&(ym<=c.finAlt||c.primeApres))src.push({k:'prime',n:"Prime d'activité",v:c.prime,col:'--c-prime'});
+ if(c.primeOn&&c.prime>0&&ym>=c.primeDebut&&ym<=c.finAlt)src.push({k:'prime',n:"Prime d'activité",v:c.prime,col:'--c-prime'});
  (c.revenus||[]).forEach((x,i)=>{if(x.montant>0&&srcActive(x,ym))src.push({k:'rev'+i,n:x.nom,v:x.montant,col:'--c-rev'})});
  const L={};const add=(s,t,v)=>{if(v>0.5){const key=s+'>'+t;L[key]=(L[key]||0)+v}};
  const lpc=lpCostAt(c,ym);

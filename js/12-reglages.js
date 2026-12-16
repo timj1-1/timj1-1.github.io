@@ -15,6 +15,13 @@ function numField(label,get,set,unit,ico,col){
  inp.addEventListener('change',()=>{const v=Number(inp.value);if(inp.value===''||!isFinite(v)||v<0){inp.value=String(get());return}set(v);onCfg()});
  return h('label',{class:'fld',for:id},flabel(label,ico,col),h('span',{class:'inp'},inp,h('span',{class:'u',text:unit||'€'})));
 }
+/* champ vide = valeur estimée par l'app (null), affichée en indication */
+function autoField(label,key,est,ico,col){
+ const id='f'+(++fid),c=S.cfg;
+ const inp=h('input',{type:'number',inputMode:'decimal',min:'0',step:'any',id,value:c[key]===null?'':String(c[key]),placeholder:String(est())});
+ inp.addEventListener('change',()=>{const v=Number(inp.value);if(inp.value.trim()===''){S.cfg[key]=null}else if(!isFinite(v)||v<0){inp.value=S.cfg[key]===null?'':String(S.cfg[key]);return}else S.cfg[key]=v;onCfg()});
+ return h('label',{class:'fld',for:id},flabel(label,ico,col),h('span',{class:'inp'},inp,h('span',{class:'u',text:'€'})),h('small',{class:'muted',text:c[key]===null?'Estimé selon ton salaire : '+money0(est()):'Ta valeur. Vide le champ pour revenir à l\'estimation ('+money0(est())+').'}));
+}
 function textField(label,get,set,ph,max){
  const id='f'+(++fid);
  const inp=h('input',{type:'text',id,value:get(),placeholder:ph||'',maxLength:max||60,autocomplete:'off'});
@@ -48,6 +55,7 @@ function capPill(){
 }
 const SUMS={
  compte:()=>S.user?'Connecté : '+(S.user.email||S.user.name):'Non connecté, données sur cet appareil seulement',
+ contexte:()=>'Un résumé de tes finances pour tes autres apps',
  code:()=>pinStored()?'Code demandé à l\'ouverture':'Pas de code',
  profil:()=>[perso('employeur'),perso('banque'),perso('courtier')].join(', '),
  sauvegarde:()=>{const d=lastBackup();return d?'Dernière sauvegarde le '+dateLabel(d):'Aucune sauvegarde pour l\'instant'},
@@ -56,7 +64,7 @@ const SUMS={
  depenses:c=>money0(depTotal(c))+' par mois, dont '+money0(c.cats.logement)+' de logement',
  matelas:c=>'Objectif '+money0(c.cible)+' ('+c.cibleMois+' mois de dépenses), départ en '+ymLabel(c.debutPlan),
  demenagement:c=>ymLabel(c.demenagement)+', dépôt de '+money0(c.depot)+(c.locapass?', avec Loca-Pass':''),
- apres:c=>'Fin en '+ymLabel(c.finAlt)+', puis '+money0(c.salaireApres)+' net',
+ apres:c=>'Fin en '+ymLabel(c.finAlt)+', puis '+money0(c.salaireApres)+' net, '+money0(revenuAt(c,ymAdd(c.finAlt,1)))+' après aides et impôt',
  projets:c=>[c.enfantOn?'Enfant en '+ymLabel(c.enfantDate):'Pas d\'enfant prévu',c.maisonOn?(c.maisonSeul?'maison seul':'maison à deux')+' en '+ymLabel(c.maisonDate):'pas d\'achat prévu',c.salOn?'salaire à '+money0(c.salMontant)+' en '+ymLabel(c.salDate):'',c.loyerOn?'loyer +'+money0(c.loyerHausse):'',c.voitureOn?'voiture en '+ymLabel(c.voitureDate):'',c.chomOn?c.chomMois+' mois sans emploi':'',c.enfant2On?'2e enfant en '+ymLabel(c.enfant2Date):'',c.mariageOn?'mariage en '+ymLabel(c.mariageDate):'',c.locOn?'locatif en '+ymLabel(c.locDate):''].filter(Boolean).join(', '),
  depmt:c=>{const l=c.depMT||[];if(!l.length)return 'Aucune dépense prévue pour l\'instant';const r0=refYm();let t=0;for(let k=0;k<12;k++)t+=depMTAt(c,ymAdd(r0,k));return l.length+' dépense'+(l.length>1?'s':'')+' prévue'+(l.length>1?'s':'')+', '+money0(t)+' sur les 12 prochains mois'},
  cote:c=>(c.sources||[]).length?(c.sources.length+' source'+(c.sources.length>1?'s':'')+' : +'+money0(sideTotal(c))+' par mois'+(c.sideOn?'':' (scénario désactivé)')):'Aucune pour l\'instant',
@@ -158,12 +166,19 @@ function renderReglages(){
   h('div',{style:'margin-top:14px'},switchField("Utiliser l'Avance Loca-Pass",()=>c.locapass,v=>{c.locapass=v}))
  ));
  g.append(section('apres',"Après l'alternance",'briefcase','--c-sal',null,
-  h('p',{class:'sub',text:"L'aide de "+perso('aideDe')+" s'arrête. La moitié de la hausse de salaire part en épargne, l'autre moitié est pour toi. À salaire proche, la prime d'activité devrait rester proche : vérifie-la sur caf.fr le moment venu."}),
+  h('p',{class:'sub',text:"L'aide de "+perso('aideDe')+" s'arrête, l'APL et la prime d'activité baissent, et tu commences à payer l'impôt : ton salaire d'apprenti n'est pas imposable, celui du CDI l'est. La règle de la moitié se calcule sur ce qui reste vraiment : si ça monte, la moitié de la hausse va à l'épargne ; si ça baisse, c'est l'épargne qui baisse."}),
   h('div',{class:'form'},
    numField("Salaire net en CDI",()=>c.salaireApres,v=>{c.salaireApres=v},null,'briefcase','--c-sal'),
    monthField("Fin de l'alternance",()=>c.finAlt,v=>{c.finAlt=v},'flag','--c-sal'),
    monthField('Arrivée chez '+perso('employeur'),()=>c.entree,v=>{c.entree=v},'calendar','--muted')
   ),
+  h('div',{class:'subh'},badge('euro','--c-sal','xs'),'Aides et impôt par mois, après l\'alternance'),
+  h('div',{class:'form'},
+   autoField('APL',"aplApres",()=>aplEst(S.cfg,S.cfg.salaireApres),'home','--c-apl'),
+   c.primeOn&&c.primeApres?autoField("Prime d'activité","primeApresM",()=>primeEst(S.cfg.salaireApres,aplApresOf(S.cfg)),'sparkle','--c-prime'):null,
+   autoField('Impôt sur le revenu',"impotApres",()=>impotEst(S.cfg.salaireApres),'clipboard','--muted')
+  ),
+  h('p',{class:'hint',style:'margin-top:8px',text:(()=>{const a=revenuAt(c,c.finAlt),b=revenuAt(c,ymAdd(c.finAlt,1));return 'Ce qui reste chaque mois : '+money0(a)+' en '+ymLabel(c.finAlt)+', puis '+money0(b)+' en CDI ('+(b>=a?'+':'−')+money0(Math.abs(b-a))+'). Estimations 2026 pour une personne seule sans enfant : vérifie l\'APL et la prime sur caf.fr, l\'impôt sur impots.gouv.fr (taux de prélèvement), puis saisis tes montants.'})()}),
   h('div',{style:'margin-top:14px'},switchField("Garder la prime d'activité après l'alternance",()=>c.primeApres,v=>{c.primeApres=v}))
  ));
  g.append(section('projets','Projets de vie','flag','--c-speciaux',null,
@@ -197,6 +212,11 @@ function renderReglages(){
    numField('Entretien',()=>c.maisonEntretien,v=>{c.maisonEntretien=Math.min(10,v)},'%/an','refresh','--c-pea'),
    monthField("Mois de l'achat",()=>c.maisonDate,v=>{c.maisonDate=v},'calendar','--c-pea')
   ),
+  h('div',{style:'margin-top:12px'},switchField('Compter mon PEE (épargne salariale) dans l\'apport',()=>c.maisonPee,v=>{c.maisonPee=v})),
+  c.maisonPee?h('div',{class:'form',style:'margin-top:12px'},
+   numField('PEE aujourd\'hui',()=>c.peeSolde,v=>{c.peeSolde=v},null,'wallet','--c-pea'),
+   numField('Versé sur le PEE par an',()=>c.peeAn,v=>{c.peeAn=v},'€/an','repeat','--c-pea')):null,
+  c.maisonPee?h('p',{class:'hint',style:'margin-top:8px',text:'Participation, intéressement et abondement placés sur le PEE. Il grossit au même rendement que le PEA et paie l\'apport en premier : l\'achat de la résidence principale permet de le débloquer avant 5 ans.'}):null,
   h('p',{class:'hint',style:'margin-top:10px',text:'Valeurs par défaut : taux moyen sur 25 ans en décembre 2026, frais de notaire de l\'ancien, taxe foncière moyenne en France, 1 % du prix par an pour l\'entretien. Garantie du prêt : 1,5 % du montant emprunté.'}),
   h('div',{class:'subh proj'},badge('briefcase','--c-sal2','sm'),'Un changement de salaire'),
   switchField('Prévoir un changement de salaire',()=>c.salOn,v=>{c.salOn=v}),
@@ -293,6 +313,10 @@ function renderReglages(){
    textField('Lien vers ton conseiller (bouton de l\'Accueil)',()=>(c.perso||{}).conseiller||'',v=>{setPerso('conseiller',/^https:\/\//.test(v)?v:'')},'https://…',300)
   )
  ));
+ g.append(section('contexte','Partager mon contexte','users','--accent',null,
+  h('p',{class:'sub',text:"OptiFi ne s'occupe que de tes finances. Tes autres apps ou conseillers (carrière, projet de vie, vie perso) ont besoin du résumé : revenus, épargne, taux d'épargne, projets datés et prochaines échéances. Ce fichier le leur donne, sans tes soldes détaillés ni ton historique."}),
+  contexteBox()
+ ));
  g.append(section('code',"Code d'accès",'lock','--accent',null,
   h('p',{class:'sub',text:"Un code à 4 chiffres demandé à l'ouverture de l'app, et quand tu y reviens après plus d'une minute. Il protège d'un regard indiscret, sur cet appareil seulement."}),
   pinBox()
@@ -309,6 +333,12 @@ function backupBox(){
   const f=inp.files&&inp.files[0];inp.value='';confirmZone.replaceChildren();if(!f)return;
   const b=await readBackup(f);
   if(!b){msg.textContent="Ce fichier n'est pas une sauvegarde de l'app.";return}
+  if(b.ajout){const nd=Array.isArray(b.ajout.demarches)?b.ajout.demarches.length:0,ne=Array.isArray(b.ajout.events)?b.ajout.events.length:0;
+   msg.textContent="Fichier d'ajout : "+nd+' démarche'+(nd>1?'s':'')+(ne?' et '+ne+' événement'+(ne>1?'s':''):'')+". Ils s'ajoutent à tes données sans rien effacer ; une démarche qui existe déjà est mise à jour.";
+   confirmZone.append(h('div',{class:'rem-btns',style:'margin-top:8px'},
+    h('button',{type:'button',class:'btn primary small',text:'Ajouter à mon parcours',onclick:()=>{const r=applyAjout(b.ajout);renderAll();show('reglages');const m=$('bk-msg');if(m)m.textContent=r.dem+' démarche'+(r.dem>1?'s':'')+' ajoutée'+(r.dem>1?'s':'')+' : retrouve-les dans Parcours.'}}),
+    h('button',{type:'button',class:'btn small',text:'Annuler',onclick:()=>{confirmZone.replaceChildren();msg.textContent=''}})));
+   return}
   const nb=(b.d.bal||[]).length,when=b.when?dateLabel(b.when.slice(0,10)):'date inconnue';
   msg.textContent='Sauvegarde du '+when+' : '+nb+' relevé'+(nb>1?'s':'')+' de soldes. Elle remplacera toutes les données de cet appareil.';
   confirmZone.append(h('div',{class:'rem-btns',style:'margin-top:8px'},
@@ -334,4 +364,27 @@ function pinBox(){
  }
  draw();
  return h('div',null,box,msg);
+}
+
+/* ---------- Contexte partagé : résumé lisible par une autre app ou un autre conseiller ---------- */
+function contexte(c){
+ const ry=refYm(),t0=tauxAt(c,ry),ap=ymAdd(c.finAlt,1),t1=tauxAt(c,ap),b=current(),r=n=>Math.round(n);
+ const proj=activeScen(c).map(k=>{const d=(DATE_KEYS.find(x=>x[0]===k)||[])[1];return {nom:scenName(c,k),date:d?c[d]:k==='salaire'?c.salDate:null}});
+ const ech=calItems(c,forecast(c)).filter(x=>x.date&&x.date>=todayISO()&&!calDone(x)).slice(0,12).map(x=>({date:x.date,quoi:x.txt}));
+ return {app:'optifi',type:'contexte-finances',v:1,date:todayISO(),
+  profil:{employeur:perso('employeur'),ville:perso('ville')||null,finAlternance:c.finAlt},
+  aujourdhui:{mois:ry,revenus:r(t0.rev),depensesCourantes:r(t0.dep+t0.lpc),livretA:r(t0.env),epargneLongue:r(t0.lt),tauxEpargne:Math.round(t0.taux*100)},
+  apresAlternance:{mois:ap,salaireNet:c.salaireApres,apl:r(aplApresOf(c)),primeActivite:r(primeApresOf(c)),impot:r(impotOf(c)),revenus:r(t1.rev),epargneLongue:r(t1.lt),tauxEpargne:Math.round(t1.taux*100)},
+  epargne:{matelas:r(b.matelas),objectifMatelas:c.cible,pea:r(b.pea),livretA:r(b.livret)},
+  projets:proj,
+  depensesMoyenTerme:(c.depMT||[]).map(x=>({nom:x.nom,montant:x.montant,mois:x.mois,frequence:freqTxt(x)||'une fois'})),
+  prochainesEcheances:ech,
+  hypotheses:{rendementApresInflation:c.rendement,inflation:c.inflation,lep:c.lepTaux}};
+}
+function contexteBox(){
+ const msg=h('p',{class:'hint',style:'margin-top:8px','aria-live':'polite'}),txt=()=>JSON.stringify(contexte(S.cfg),null,1);
+ return h('div',null,h('div',{class:'rem-btns'},
+   h('button',{type:'button',class:'btn primary small',text:'Copier le résumé',onclick:async()=>{try{await navigator.clipboard.writeText(txt());msg.textContent='Résumé copié : colle-le dans ton autre app ou ta conversation.'}catch(e){msg.textContent="La copie n'a pas marché : télécharge le fichier."}}}),
+   h('button',{type:'button',class:'btn small',text:'Télécharger le fichier',onclick:async()=>{const r=await saveFile('optifi-contexte-'+todayISO()+'.json',txt(),'application/json',true);msg.textContent=r==='ok'?'Fichier créé.':r==='err'?"Le fichier n'a pas pu être créé.":''}})),
+  h('p',{class:'hint',text:'Pour ton agenda : Parcours, « Ajouter tous les rappels au calendrier », envoie tes échéances dans Google Agenda ou Calendrier.'}),msg);
 }
