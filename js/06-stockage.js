@@ -20,14 +20,19 @@ const chains={},pending={};
    par une ancienne version : sinon une case décochée ou un scénario désactivé reviendrait tout seul. */
 const hold=id=>{pending[id]=(pending[id]||0)+1};
 const release=id=>setTimeout(()=>{pending[id]=Math.max(0,(pending[id]||0)-1)},1500);
+/* Firestore refuse certaines formes de données (listes dans des listes, valeurs vides) :
+   dans le compte Google, les réglages sont donc enregistrés en texte JSON (cfgJson). */
+const cfgDoc=()=>fbAuth?{cfgJson:JSON.stringify(S.cfg),updated:Date.now()}:{cfg:clone(S.cfg),updated:Date.now()};
+let writeErrShown=false;
 function put(id,obj){
  if(!col||fbAuth)saveLocal();
  if(!col)return;
  hold(id);
- chains[id]=(chains[id]||Promise.resolve()).then(()=>col.doc(id).set(obj)).then(()=>setStatus('db'),()=>setStatus('err')).then(()=>release(id));
+ chains[id]=(chains[id]||Promise.resolve()).then(()=>col.doc(id).set(obj)).then(()=>{setStatus('db');writeErrShown=false},e=>{setStatus('err');
+  if(fbAuth&&!writeErrShown){writeErrShown=true;notify("Tes changements n'ont pas pu être enregistrés dans ton compte ("+((e&&e.code)||(e&&e.message)||'erreur')+"). Ils restent sur cet appareil.",true)}}).then(()=>release(id));
 }
 let cfgT=null;
-function flushCfg(){if(cfgT){clearTimeout(cfgT);cfgT=null;put('cfg',{cfg:JSON.parse(JSON.stringify(S.cfg)),updated:Date.now()});release('cfg')}}
+function flushCfg(){if(cfgT){clearTimeout(cfgT);cfgT=null;put('cfg',cfgDoc());release('cfg')}}
 function saveCfg(){if(!col||fbAuth)saveLocal();if(!col)return;if(!cfgT)hold('cfg');clearTimeout(cfgT);cfgT=setTimeout(flushCfg,350)}
 window.addEventListener('pagehide',flushCfg);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushCfg()});
@@ -35,7 +40,7 @@ function applyDocs(docs){
  const bal=[],todo={};let free={},cfg=null;
  docs.forEach(d=>{
   const id=d.id,x=d.data();if(!x)return;
-  if(id==='cfg')cfg=x.cfg;
+  if(id==='cfg'){if(typeof x.cfgJson==='string'){try{cfg=JSON.parse(x.cfgJson)}catch(e){}}else cfg=x.cfg}
   else if(id==='free')free=Object.assign({},x.done||{});
   else if(id.startsWith('bal_'))bal.push(Object.assign({date:id.slice(4)},x));
   else if(id.startsWith('todo_'))todo[x.ym||id.slice(5)]=Object.assign({},x.done||{});
@@ -47,6 +52,8 @@ function applyDocs(docs){
  S.bal=cleanBal(balOk.concat(keepBal));S.todo=todo;
  if(!busy('free'))S.free=free;
  /* on ne remplace l'objet que s'il a changé : les boutons affichés gardent une référence vers lui */
+ /* compte sans réglages enregistrés (ancien envoi refusé) : on garde ceux de l'appareil et on les y envoie */
+ if(cfg===null&&fbAuth&&hasLocal()){if(!busy('cfg'))put('cfg',cfgDoc());return}
  if(!busy('cfg')){const nc=mergeCfg(cfg);if(JSON.stringify(nc)!==JSON.stringify(S.cfg))S.cfg=nc}
 }
 async function initStore(){
@@ -113,7 +120,7 @@ function applyBackup(d){
  S.cfg=mergeCfg(d.cfg);S.bal=cleanBal(Array.isArray(d.bal)?d.bal:[]);
  S.todo=d.todo&&typeof d.todo==='object'?d.todo:{};S.free=d.free&&typeof d.free==='object'?d.free:{};
  if(!col){saveLocal();return}
- put('cfg',{cfg:clone(S.cfg),updated:Date.now()});put('free',{done:Object.assign({},S.free)});
+ put('cfg',cfgDoc());put('free',{done:Object.assign({},S.free)});
  S.bal.forEach(b=>put('bal_'+b.date,b));Object.keys(S.todo).forEach(ym=>put('todo_'+ym,{ym,done:Object.assign({},S.todo[ym])}));
 }
 /* Demande au navigateur de ne pas effacer les données de l'app quand il manque de place. */
@@ -159,6 +166,7 @@ function initFirebase(){
  firebase.initializeApp(FB_CONFIG);
  fbAuth=firebase.auth();
  const db=firebase.firestore();
+ try{db.settings({ignoreUndefinedProperties:true,merge:true})}catch(e){}
  try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
  fbAuth.getRedirectResult().then(r=>{if(r&&r.user)notify('Connecté : '+(r.user.email||''))}).catch(e=>{S.authErr=authMsg(e)||'La connexion a échoué.';notify(S.authErr,true);renderAccount()});
  fbAuth.onAuthStateChanged(user=>{

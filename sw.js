@@ -1,6 +1,6 @@
 /* Mode hors ligne. Réseau d'abord : quand il y a internet, on prend toujours la dernière version publiée
    (et on la garde en cache) ; sans internet, on sert la copie en cache. */
-const VERSION='v5';
+const VERSION='v6';
 const CACHE='optifi-'+VERSION;
 const FILES=['./','index.html','css/styles.css','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-180.png','icons/icon-32.png',
  'js/01-base.js','js/02-donnees.js','js/03-calculs.js','js/04-demarches.js','js/05-dom.js','js/06-stockage.js','js/07-accueil.js',
