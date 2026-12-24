@@ -33,7 +33,7 @@ const dueOf=(it,c)=>typeof it.due==='function'?it.due(c):it.due||null;
 const INFO=[
  {k:'i_paie',ic:'calendar',col:'--accent',txt:'Ton jour de paie',sub:'Pour dater les virements automatiques et les rappels du mois.'},
  {k:'i_livret',ic:'wallet',col:'--c-voyages',txt:'Ton solde du Livret A après Noël',sub:'À saisir début janvier dans « Mes soldes » : c\'est ce qui partira sur le LEP.'},
- {k:'i_bankin',ic:'cart',col:'--c-speciaux',txt:"2 ou 3 captures Bankin' de mois normaux",get sub(){return 'Pour vérifier que '+money0(depTotal(S.cfg))+' de budget tient vraiment, hors décembre.'}},
+ {k:'i_docs',ic:'mail',col:'--c-speciaux',txt:'Documents à envoyer au conseiller',sub:'Les opérations de ton compte ce mois-ci, tes deux derniers bulletins de paie et le solde de tous tes comptes : c\'est ce qu\'il faut pour refaire le budget.'},
  {k:'i_logement',ic:'home',col:'--c-pea',txt:'Le nouveau logement',sub:'Loyer, charges, dépôt exact, vide ou meublé, et la nouvelle APL.'},
  {k:'i_rh',ic:'users',col:'--c-pea',txt:"La réponse des RH sur l'abondement",sub:'Et le règlement du PEE.'},
  {k:'i_projets',ic:'flag',col:'--c-trains',txt:'Tes projets chiffrés',sub:'Voyages prévus (budget et date), apport visé pour la maison : j\'en ferai des objectifs datés.'}
@@ -79,7 +79,6 @@ function events(c,P){
  add(ymAdd(c.demenagement,-1),'Donner le préavis du logement actuel (mi-mois)','action',{tasks:['preavis']});
  if(c.primeOn){add(c.debutPlan,"Prime d'activité : refaire le simulateur sur caf.fr et faire la demande dès qu'un montant s'affiche. Elle n'est versée qu'à partir du mois de la demande",'action',{tasks:['prime']});
   add(ymAdd(c.debutPlan,1),"Prime d'activité : relance, si la demande n'est pas encore faite, fais-la ce mois-ci pour ne pas perdre un mois de plus",'action',{tasks:['prime']})}
- add(ymAdd(c.debutPlan,1),"Envoyer à Claude (fil conseiller) 2 ou 3 captures Bankin' de mois normaux, pour vérifier le budget de "+money0(depTotal(c)),'action',{tasks:['i_bankin']});
  add(c.demenagement,'Déménagement : dépôt de '+money(c.depot)+(P.lp>0?', Avance Loca-Pass de '+money(P.lp)+', '+money(P.avance)+' pris sur le matelas':'')+'. Déclarer l\'adresse à la CAF','action',{tasks:['locapass','caf'],s:'Déménagement',ic:'truck'});
  if(c.primeOn)add(c.primeDebut,"Prime d'activité attendue : +"+money(c.prime)+' par mois vers le matelas','money',{s:"Prime d'activité",ic:'euro'});
  if(P.lp>0)add(ymAdd(c.demenagement,3),'Début du remboursement Loca-Pass : '+money(r2(P.rep))+' par mois pendant 25 mois','info');

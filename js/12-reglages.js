@@ -333,10 +333,10 @@ function backupBox(){
   const f=inp.files&&inp.files[0];inp.value='';confirmZone.replaceChildren();if(!f)return;
   const b=await readBackup(f);
   if(!b){msg.textContent="Ce fichier n'est pas une sauvegarde de l'app.";return}
-  if(b.ajout){const nd=Array.isArray(b.ajout.demarches)?b.ajout.demarches.length:0,ne=Array.isArray(b.ajout.events)?b.ajout.events.length:0;
-   msg.textContent="Fichier d'ajout : "+nd+' démarche'+(nd>1?'s':'')+(ne?' et '+ne+' événement'+(ne>1?'s':''):'')+". Ils s'ajoutent à tes données sans rien effacer ; une démarche qui existe déjà est mise à jour.";
+  if(b.ajout){const nd=Array.isArray(b.ajout.demarches)?b.ajout.demarches.length:0,ne=Array.isArray(b.ajout.events)?b.ajout.events.length:0,rm=b.ajout.retirer,pb=b.ajout.perso&&b.ajout.perso.banque;
+   msg.textContent="Fichier d'ajout : "+nd+' démarche'+(nd>1?'s':'')+(ne?' et '+ne+' événement'+(ne>1?'s':''):'')+". "+(rm?"Les démarches qui n'ont plus cours sont retirées"+(pb?' et ta banque devient '+pb:'')+". Tes montants, tes soldes et tes cases cochées ne changent pas.":"Ils s'ajoutent à tes données sans rien effacer ; une démarche qui existe déjà est mise à jour.");
    confirmZone.append(h('div',{class:'rem-btns',style:'margin-top:8px'},
-    h('button',{type:'button',class:'btn primary small',text:'Ajouter à mon parcours',onclick:()=>{const r=applyAjout(b.ajout);renderAll();show('reglages');const m=$('bk-msg');if(m)m.textContent=r.dem+' démarche'+(r.dem>1?'s':'')+' ajoutée'+(r.dem>1?'s':'')+' : retrouve-les dans Parcours.'}}),
+    h('button',{type:'button',class:'btn primary small',text:'Ajouter à mon parcours',onclick:()=>{const r=applyAjout(b.ajout);renderAll();show('reglages');const m=$('bk-msg');if(m)m.textContent=r.dem+' démarche'+(r.dem>1?'s':'')+' ajoutée'+(r.dem>1?'s':'')+(r.ret?', '+r.ret+' retirée'+(r.ret>1?'s':''):'')+' : retrouve-les dans Parcours.'}}),
     h('button',{type:'button',class:'btn small',text:'Annuler',onclick:()=>{confirmZone.replaceChildren();msg.textContent=''}})));
    return}
   const nb=(b.d.bal||[]).length,when=b.when?dateLabel(b.when.slice(0,10)):'date inconnue';
