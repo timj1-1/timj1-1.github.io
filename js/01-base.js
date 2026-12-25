@@ -1,7 +1,7 @@
 /* Outils de base : formats (€, %), dates et mois */
 'use strict';
 /* numéro de version : à monter avec VERSION dans sw.js et ?v= dans index.html */
-const APP_V=13;
+const APP_V=14;
 /* apparence choisie sur cet appareil : 'auto' suit le système, sinon 'light' ou 'dark' */
 const THEME_KEY='optifi-theme';
 function themeNow(){let v=null;try{v=localStorage.getItem(THEME_KEY)}catch(e){}return v==='light'||v==='dark'?v:'auto'}

@@ -22,6 +22,7 @@ button{font-family:inherit}
 .chip[data-s="db"]::before,.chip[data-s="local"]::before{background:var(--ok)}
 .chip[data-s="err"]::before{background:var(--bad)}
 .btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 14px var(--font);padding:10px 16px;border-radius:12px;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.btn[hidden]{display:none}
 .btn:hover{transform:translateY(-1px)}
 .btn.primary{border:0;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;box-shadow:0 10px 22px -12px var(--accent)}
 .btn.small{padding:7px 12px;font-size:13px;border-radius:10px}
