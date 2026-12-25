@@ -219,7 +219,7 @@ function renderReglages(){
   c.maisonPee?h('div',{class:'form',style:'margin-top:12px'},
    numField('PEE aujourd\'hui',()=>c.peeSolde,v=>{c.peeSolde=v},null,'wallet','--c-pea'),
    numField('Versé sur le PEE par an',()=>c.peeAn,v=>{c.peeAn=v},'€/an','repeat','--c-pea')):null,
-  c.maisonPee?h('p',{class:'hint',style:'margin-top:8px',text:'Participation, intéressement et abondement placés sur le PEE. Il grossit au même rendement que le PEA et paie l\'apport en premier : l\'achat de la résidence principale permet de le débloquer avant 5 ans.'}):null,
+  c.maisonPee?h('p',{class:'hint',style:'margin-top:8px',text:'Participation et intéressement placés sur le PEE. Il grossit au même rendement que le PEA et paie l\'apport en premier : l\'achat de la résidence principale permet de le débloquer avant 5 ans.'}):null,
   h('p',{class:'hint',style:'margin-top:10px',text:'Valeurs par défaut : taux moyen sur 25 ans en décembre 2026, frais de notaire de l\'ancien, taxe foncière moyenne en France, 1 % du prix par an pour l\'entretien. Garantie du prêt : 1,5 % du montant emprunté.'}),
   h('div',{class:'subh proj'},badge('briefcase','--c-sal2','sm'),'Un changement de salaire'),
   switchField('Prévoir un changement de salaire',()=>c.salOn,v=>{c.salOn=v}),

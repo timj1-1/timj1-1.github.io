@@ -5,24 +5,15 @@ function renderActions(){
  const el=$('v-actions'),c=S.cfg,P=project(baseCfg(c)),J=journey(c);
  el.replaceChildren();
  const FA=freeAll(),doneF=FA.filter(f=>S.free[f.k]).length,nm=J.major[0];
- el.append(h('div',{class:'vhead'},h('h2',{text:'Ton parcours'}),h('p',{text:'Ce qui arrive, mois par mois, avec les démarches à faire au bon moment. Coche-les au fur et à mesure.'})));
+ el.append(h('div',{class:'vhead pk'},h('div',null,h('h2',{text:'Ton parcours'}),nm?h('p',{text:'Prochaine étape : '+nm.s+', '+inMonths(nm.ym)+'.'}):null),
+  h('div',{class:'pk-p'},h('div',{class:'bar'},h('i',{style:'width:'+(doneF/FA.length*100)+'%'})),h('span',null,h('b',{text:doneF}),' sur '+FA.length+' actions faites'))));
  const g=h('div',{class:'grid'});
- g.append(card('c12',
-  chead('Ta progression'),
-  h('div',{class:'pg'},
-   h('div',{class:'pg-i'},h('span',{text:'Démarches faites'}),h('b',{text:doneF+' / '+FA.length}),h('div',{class:'bar'},h('i',{style:'width:'+(doneF/FA.length*100)+'%'}))),
-   nm?h('div',{class:'pg-i'},h('span',{text:'Prochain jalon'}),h('b',{text:nm.s}),h('small',{text:cap1(ymLabel(nm.ym))+', '+inMonths(nm.ym)})):null
-  ),
-  (()=>{const L=remEvents(c,P);if(!L.length)return null;const m=h('small',{class:'hint',style:'display:block;margin-top:6px'});
-   return h('div',{style:'margin-top:12px'},h('p',{class:'sub',text:L.length+' démarche'+(L.length>1?'s':'')+' à venir. Un seul fichier les ajoute toutes à ton calendrier, avec une alerte le jour même.'}),
-    h('button',{type:'button',class:'btn primary small',text:'Ajouter tous les rappels au calendrier',onclick:()=>saveEvIcs(L,'rappels-parcours.ics',m)}),m)})()));
- g.append(actionsCard(c));
+ g.append(parcoursCard(c,P));
  g.append(section('infos','Infos à me donner','search','--c-trains',null,
   h('p',{class:'sub',text:'Pour rendre le plan plus juste. Coche une info quand tu me l\'as donnée dans la conversation.'}),
   given().length?h('div',{class:'group-t',text:'Déjà fourni'}):null,given().length?h('div',{class:'eqx',style:'margin:4px 0 12px'},given().map(([ic,t])=>h('span',{class:'pill ok',style:'gap:6px'},icon('tick'),t))):null,
   h('div',{class:'group-t',text:'À fournir'}),checklist('info',infoAll(),ymNow())
  ));
- {const V=parcoursView(c,P);g.append(cardId('etapes','c12',chead('Ton parcours',V.seg),h('p',{class:'sub',text:'Échéances, moments importants et démarches, calculés à partir de tes réglages : si tu changes une date ou un montant, tout se recale.'}),V.body))}
  el.append(g);
 }
 
@@ -73,7 +64,6 @@ function renderConseils(){
  st.append(card('',chead('Quand ta situation change'),h('ul',{class:'plain'},
   h('li',null,h('span',{text:"CDI ou nouveau salaire : mets à jour les Réglages, puis augmente les virements avec la moitié de la hausse."})),
   h('li',null,h('span',{text:"Plus de charges (loyer plus cher, voiture, enfants) : mets à jour tes budgets, l'objectif du matelas suit tout seul."})),
-  h('li',null,h('span',{text:"Abondement confirmé par les RH : on ajoute le PEE au plan, c'est de l'argent offert."})),
   h('li',null,h('span',{text:"Participation reçue : réponds dans les 15 jours sur Natixis. Sans réponse, la moitié part sur le PER Collectif, bloqué jusqu'à la retraite."}))
  )));
  g.append(st);
