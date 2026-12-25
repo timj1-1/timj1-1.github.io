@@ -58,6 +58,7 @@ const SUMS={
  contexte:()=>'Un résumé de tes finances pour tes autres apps',
  code:()=>pinStored()?'Code demandé à l\'ouverture':'Pas de code',
  profil:()=>[perso('employeur'),perso('banque'),perso('courtier')].join(', '),
+ apparence:()=>({auto:'Comme ton appareil',light:'Claire',dark:'Sombre'})[themeNow()],
  sauvegarde:()=>{const d=lastBackup();return d?'Dernière sauvegarde le '+dateLabel(d):'Aucune sauvegarde pour l\'instant'},
  revenus:c=>money0(c.salaire)+' de salaire, '+money0(c.apl)+' d\'APL, '+money0(c.mere)+' de '+perso('aideDe')+(c.primeOn?', prime '+money0(c.prime):'')+((c.revenus||[]).some(x=>x.montant>0)?', '+c.revenus.filter(x=>x.montant>0).map(x=>x.nom.toLowerCase()+' '+money0(x.montant)).join(', '):''),
  virements:c=>money0(allocated(c))+' par mois : '+money0(c.pots.matelas)+' matelas, '+money0(c.pots.pea)+' PEA, '+money0(envTotal(c))+' Livret A',
@@ -90,6 +91,10 @@ function section(key,title,ico,col,right,...body){
 function equation(){
  const c=S.cfg,ry=refYm(),F=forecast(c),full=isFull(c,ry,F),fl=monthFlows(c,ry,full),dep=(fl.items.find(i=>i.k==='dep')||{v:0}).v;
  const op=k=>h('span',{class:'eqop'+(k==='equal'?' eqeq':'')},icon(k));
+ /* quand le mois a plus que les dépenses habituelles, on dit quoi, sinon le total ne colle pas avec « Dépenses prévues » */
+ const lp=lpCostAt(baseCfg(c),ry),plus=(c.ponctuel||[]).filter(u=>u.ym===ry&&u.montant>0).map(u=>money0(u.montant)+(u.nom?' '+u.nom:' de dépense unique'));
+ if(lp>0.5)plus.push(money0(lp)+' de Loca-Pass');
+ const detail=plus.length?money0(dep-onceAt(c,ry)-lp)+' habituels + '+plus.join(' + '):'';
  const x=[];
  if(c.primeOn&&c.prime>0&&ry<c.primeDebut)x.push(h('span',{class:'pill acc'},'+ '+money0(c.prime)+' de prime dès '+ymLabel(c.primeDebut)));
  if(fl.libre>0.5)x.push(h('span',{class:'pill warn'},money0(fl.libre)+' pas encore répartis'));
@@ -101,7 +106,7 @@ function equation(){
   h('div',{class:'eq'},
    h('div',{class:'eqb'},badge('euro','--c-sal'),h('div',null,h('span',{text:src}),h('b',{text:money0(fl.revenus)}))),
    op('minus'),
-   h('div',{class:'eqb'},badge('cart','--c-speciaux'),h('div',null,h('span',{text:'Dépenses'}),h('b',{text:money0(dep)}))),
+   h('div',{class:'eqb'},badge('cart','--c-speciaux'),h('div',null,h('span',{text:'Dépenses'}),h('b',{text:money0(dep)}),detail?h('small',{class:'hint',text:detail}):null)),
    op('equal'),
    h('div',{class:'eqb eqres'},badge('repeat'),h('div',null,h('span',{text:onceAt(c,ry)>0.5?'À virer en '+ymLabel(ry):'À virer chaque mois'}),h('b',{text:money0(fl.epargne)})))
   ),
@@ -319,6 +324,10 @@ function renderReglages(){
  g.append(section('contexte','Partager mon contexte','users','--accent',null,
   h('p',{class:'sub',text:"OptiFi ne s'occupe que de tes finances. Tes autres apps ou conseillers (carrière, projet de vie, vie perso) ont besoin du résumé : revenus, épargne, taux d'épargne, projets datés et prochaines échéances. Ce fichier le leur donne, sans tes soldes détaillés ni ton historique."}),
   contexteBox()
+ ));
+ g.append(section('apparence','Apparence','sparkle','--accent',null,
+  h('p',{class:'sub',text:'Ce choix vaut pour cet appareil. « Automatique » suit le réglage clair ou sombre du système.'}),
+  segOf([['auto','Automatique'],['light','Clair'],['dark','Sombre']],themeNow(),'Apparence de l\'application',v=>{setTheme(v);refreshSums()})
  ));
  g.append(section('code',"Code d'accès",'lock','--accent',null,
   h('p',{class:'sub',text:"Un code à 4 chiffres demandé à l'ouverture de l'app, et quand tu y reviens après plus d'une minute. Il protège d'un regard indiscret, sur cet appareil seulement."}),
