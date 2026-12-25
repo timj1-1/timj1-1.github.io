@@ -2,22 +2,22 @@
 'use strict';
 /* ---------- démarches et événements ---------- */
 const FREE=[
- {k:'lep',due:c=>c.debutPlan+'-15',ic:'bank',col:'--c-matelas',g:'now',get txt(){return "Ouvrir le LEP chez "+perso('banque')},sub:"Le compte du matelas. Demande-le une fois ton compte ouvert, avec ton dernier avis d'imposition."},
- {k:'pea',due:c=>c.debutPlan+'-'+daysIn(c.debutPlan),ic:'pea',col:'--c-pea',g:'now',get txt(){return "Ouvrir le PEA chez "+perso('courtier')},sub:"Avec un premier versement (50 € suffisent) : le délai de 5 ans démarre dès ce jour-là."},
- {k:'transfert',due:c=>c.debutPlan+'-'+daysIn(c.debutPlan),ic:'flow',col:'--c-matelas',g:'now',txt:"Virer ce qui reste sur ton Livret A vers le LEP",sub:"Dès que le LEP est ouvert, après les dépenses de Noël. Les enveloppes du Livret A repartent de zéro en janvier."},
- {k:'cartejeune',ic:'train',col:'--c-trains',g:'now',txt:"Prendre la Carte Avantage Jeune SNCF (49 € par an)",get sub(){return "-30 % sur les TGV INOUI et Intercités et des prix plafonnés, jusqu'à la veille de tes 28 ans. Avec 3 ou 4 allers-retours par an"+(perso('ville')?' vers '+perso('ville'):'')+", elle est vite remboursée."},gain:"-30 % sur tes trains"},
- {k:'virements',due:c=>c.debutPlan+'-'+daysIn(c.debutPlan),ic:'repeat',col:'--accent',g:'now',txt:"Programmer les virements automatiques le jour de la paie",get sub(){return "Depuis ton compte chez "+perso('banque')+" vers le LEP et le Livret A, et un virement vers "+perso('courtier')+"."}},
- {k:'navigo',ic:'train',col:'--c-voyages',g:'now',txt:"Faire rembourser la moitié du Navigo ou du Vélib'",sub:"L'employeur doit prendre en charge 50 % de l'abonnement. Demande aux RH. Les vélos et trottinettes en libre-service privés ne sont en général pas remboursés, Vélib' l'est : compare.",gain:"50 % de l'abonnement"},
- {k:'prime',due:c=>c.debutPlan+'-'+daysIn(c.debutPlan),ic:'euro',col:'--c-prime',g:'now',txt:"Simuler puis demander la prime d'activité sur caf.fr",get gain(){return S.cfg.prime>0?"environ "+money0(S.cfg.prime)+" par mois":"selon le simulateur"}},
- {k:'rh',ic:'users',col:'--c-pea',g:'now',txt:"Demander aux RH s'il existe un abondement sur le PEE",sub:"Et le règlement du PEE. S'il y en a un, on l'ajoute au plan."},
- {k:'mutuelle',ic:'heart',col:'--c-speciaux',g:'now',txt:"Vérifier que tu ne paies pas deux mutuelles",get sub(){return "Celle de "+perso('employeur')+" couvre peut-être déjà ce que tu paies ailleurs."}},
- {k:'impots',due:c=>impotsAn(c)+'-05-31',ic:'clipboard',col:'--c-matelas',g:'later',get txt(){return "Faire ta déclaration de revenus "+(impotsAn(S.cfg)-1)+" seul, sur impots.gouv.fr"},sub:"Sans être rattaché au foyer de tes parents : c'est ton propre avis d'imposition qui te garde le droit au LEP."},
- {k:'matelas_cdi',due:c=>{const m=ymAdd(c.finAlt,-6);return m+'-'+daysIn(m)},ic:'shield',col:'--c-matelas',g:'later',txt:"Remonter le matelas à 4 ou 5 mois si le CDI n'est pas signé",sub:"6 mois avant la fin de l'alternance : change « mois de matelas » dans Réglages."},
- {k:'etf',ic:'pea',col:'--c-pea',g:'later',txt:"Choisir l'ETF du PEA avec le conseiller",get sub(){return "Quand le matelas est plein : un ETF World éligible PEA, autour de 0,20 % de frais, en versements programmés chez "+perso('courtier')+"."}},
- {k:'preavis',due:c=>ymAdd(c.demenagement,-1)+'-15',ic:'mail',col:'--accent',g:'move',txt:"Donner le préavis du logement actuel",sub:c=>"Un mois en zone tendue : à envoyer vers la mi-"+MONTHS[ymParts(ymAdd(c.demenagement,-1))[1]-1]+"."},
- {k:'visale',due:c=>ymAdd(c.demenagement,-1)+'-01',ic:'shield',col:'--c-matelas',g:'move',txt:"Demander la garantie Visale avant de chercher le logement",sub:"Action Logement, gratuite : elle remplace un garant auprès du propriétaire. Fais-la avant les visites pour la joindre à ton dossier.",gain:"un garant gratuit"},
- {k:'locapass',ic:'key',col:'--c-matelas',g:'move',txt:"Demander l'Avance Loca-Pass dès le bail signé",sub:"Prêt à 0 % pour le dépôt de garantie, remboursé en 25 mois.",gain:"jusqu'à 1 200 € avancés"},
- {k:'caf',due:c=>c.demenagement+'-28',ic:'home',col:'--c-voyages',g:'move',txt:"Déclarer la nouvelle adresse à la CAF",sub:"Pour garder l'APL sans interruption."}
+ {k:'lep',type:'epargne',due:c=>c.debutPlan+'-15',ic:'bank',col:'--c-matelas',g:'now',get txt(){return "Ouvrir le LEP chez "+perso('banque')},sub:"Le compte du matelas. Demande-le une fois ton compte ouvert, avec ton dernier avis d'imposition."},
+ {k:'pea',type:'epargne',due:c=>c.debutPlan+'-'+daysIn(c.debutPlan),ic:'pea',col:'--c-pea',g:'now',get txt(){return "Ouvrir le PEA chez "+perso('courtier')},sub:"Avec un premier versement (50 € suffisent) : le délai de 5 ans démarre dès ce jour-là."},
+ {k:'transfert',type:'epargne',due:c=>c.debutPlan+'-'+daysIn(c.debutPlan),ic:'flow',col:'--c-matelas',g:'now',txt:"Virer ce qui reste sur ton Livret A vers le LEP",sub:"Dès que le LEP est ouvert, après les dépenses de Noël. Les enveloppes du Livret A repartent de zéro en janvier."},
+ {k:'cartejeune',type:'transport',ic:'train',col:'--c-trains',g:'now',txt:"Prendre la Carte Avantage Jeune SNCF (49 € par an)",get sub(){return "-30 % sur les TGV INOUI et Intercités et des prix plafonnés, jusqu'à la veille de tes 28 ans. Avec 3 ou 4 allers-retours par an"+(perso('ville')?' vers '+perso('ville'):'')+", elle est vite remboursée."},gain:"-30 % sur tes trains"},
+ {k:'virements',type:'epargne',due:c=>c.debutPlan+'-'+daysIn(c.debutPlan),ic:'repeat',col:'--accent',g:'now',txt:"Programmer les virements automatiques le jour de la paie",get sub(){return "Depuis ton compte chez "+perso('banque')+" vers le LEP et le Livret A, et un virement vers "+perso('courtier')+"."}},
+ {k:'navigo',type:'transport',ic:'train',col:'--c-voyages',g:'now',txt:"Faire rembourser la moitié du Navigo ou du Vélib'",sub:"L'employeur doit prendre en charge 50 % de l'abonnement. Demande aux RH. Les vélos et trottinettes en libre-service privés ne sont en général pas remboursés, Vélib' l'est : compare.",gain:"50 % de l'abonnement"},
+ {k:'prime',type:'aides',due:c=>c.debutPlan+'-'+daysIn(c.debutPlan),ic:'euro',col:'--c-prime',g:'now',txt:"Simuler puis demander la prime d'activité sur caf.fr",get gain(){return S.cfg.prime>0?"environ "+money0(S.cfg.prime)+" par mois":"selon le simulateur"}},
+ {k:'rh',type:'travail',ic:'users',col:'--c-pea',g:'now',txt:"Demander aux RH s'il existe un abondement sur le PEE",sub:"Et le règlement du PEE. S'il y en a un, on l'ajoute au plan."},
+ {k:'mutuelle',type:'abos',ic:'heart',col:'--c-speciaux',g:'now',txt:"Vérifier que tu ne paies pas deux mutuelles",get sub(){return "Celle de "+perso('employeur')+" couvre peut-être déjà ce que tu paies ailleurs."}},
+ {k:'impots',type:'impots',due:c=>impotsAn(c)+'-05-31',ic:'clipboard',col:'--c-matelas',g:'later',get txt(){return "Faire ta déclaration de revenus "+(impotsAn(S.cfg)-1)+" seul, sur impots.gouv.fr"},sub:"Sans être rattaché au foyer de tes parents : c'est ton propre avis d'imposition qui te garde le droit au LEP."},
+ {k:'matelas_cdi',type:'epargne',due:c=>{const m=ymAdd(c.finAlt,-6);return m+'-'+daysIn(m)},ic:'shield',col:'--c-matelas',g:'later',txt:"Remonter le matelas à 4 ou 5 mois si le CDI n'est pas signé",sub:"6 mois avant la fin de l'alternance : change « mois de matelas » dans Réglages."},
+ {k:'etf',type:'epargne',ic:'pea',col:'--c-pea',g:'later',txt:"Choisir l'ETF du PEA avec le conseiller",get sub(){return "Quand le matelas est plein : un ETF World éligible PEA, autour de 0,20 % de frais, en versements programmés chez "+perso('courtier')+"."}},
+ {k:'preavis',type:'logement',due:c=>ymAdd(c.demenagement,-1)+'-15',ic:'mail',col:'--accent',g:'move',txt:"Donner le préavis du logement actuel",sub:c=>"Un mois en zone tendue : à envoyer vers la mi-"+MONTHS[ymParts(ymAdd(c.demenagement,-1))[1]-1]+"."},
+ {k:'visale',type:'logement',due:c=>ymAdd(c.demenagement,-1)+'-01',ic:'shield',col:'--c-matelas',g:'move',txt:"Demander la garantie Visale avant de chercher le logement",sub:"Action Logement, gratuite : elle remplace un garant auprès du propriétaire. Fais-la avant les visites pour la joindre à ton dossier.",gain:"un garant gratuit"},
+ {k:'locapass',type:'logement',ic:'key',col:'--c-matelas',g:'move',txt:"Demander l'Avance Loca-Pass dès le bail signé",sub:"Prêt à 0 % pour le dépôt de garantie, remboursé en 25 mois.",gain:"jusqu'à 1 200 € avancés"},
+ {k:'caf',type:'aides',due:c=>c.demenagement+'-28',ic:'home',col:'--c-voyages',g:'move',txt:"Déclarer la nouvelle adresse à la CAF",sub:"Pour garder l'APL sans interruption."}
 ];
 /* première année où faire la déclaration de revenus : celle du début du plan */
 const impotsAn=c=>Number(c.debutPlan.slice(0,4));
@@ -27,13 +27,25 @@ function freeAll(){
  const keys=new Set(P.map(x=>x.k));
  return P.filter(x=>x.pre).concat(FREE.map(f=>keys.has(f.k)?P.find(x=>x.k===f.k):f),P.filter(x=>!x.pre&&!FREE.some(f=>f.k===x.k)));
 }
+/* type d'une démarche : le sien, sinon celui de la démarche générique de même clé, sinon d'après son groupe */
+const typeOf=x=>TYPES[x.type]?x.type:(FREE.find(f=>f.k===x.k)||{}).type||({banque:'banque',docs:'docs'})[x.g]||'autre';
+/* ordre chronologique, les démarches sans date à la fin */
+const byDue=(L,c)=>L.map(x=>[dueOf(x,c)||'9999',x]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0).map(p=>p[1]);
+/* actions restantes, rangées par mois (« date ») ou par type : [{t,items}] */
+function actionGroups(c,mode){
+ const L=byDue(freeAll().filter(x=>!S.free[x.k]).map(x=>Object.assign({store:'free'},x)),c),G=[];
+ if(mode==='type')Object.keys(TYPES).forEach(k=>{const items=L.filter(x=>typeOf(x)===k);if(items.length)G.push({t:TYPES[k],items})});
+ else L.forEach(x=>{const d=dueOf(x,c),t=!d?'Sans date':d<todayISO()?'En retard':cap1(ymLabel(d.slice(0,7)));
+  if(!G.length||G[G.length-1].t!==t)G.push({t,items:[]});G[G.length-1].items.push(x)});
+ return G;
+}
 const freeItem=k=>freeAll().find(f=>f.k===k);
 const dueOf=(it,c)=>typeof it.due==='function'?it.due(c):it.due||null;
 /* « Déjà fourni » : liste personnelle, dans les données (perso.given), voir given() */
 const INFO=[
  {k:'i_paie',ic:'calendar',col:'--accent',txt:'Ton jour de paie',sub:'Pour dater les virements automatiques et les rappels du mois.'},
  {k:'i_livret',ic:'wallet',col:'--c-voyages',txt:'Ton solde du Livret A après Noël',sub:'À saisir début janvier dans « Mes soldes » : c\'est ce qui partira sur le LEP.'},
- {k:'i_bankin',ic:'cart',col:'--c-speciaux',txt:"2 ou 3 captures Bankin' de mois normaux",get sub(){return 'Pour vérifier que '+money0(depTotal(S.cfg))+' de budget tient vraiment, hors décembre.'}},
+ {k:'i_docs',ic:'mail',col:'--c-speciaux',txt:'Documents à envoyer au conseiller',sub:'Les opérations de ton compte ce mois-ci, tes deux derniers bulletins de paie et le solde de tous tes comptes : c\'est ce qu\'il faut pour refaire le budget.'},
  {k:'i_logement',ic:'home',col:'--c-pea',txt:'Le nouveau logement',sub:'Loyer, charges, dépôt exact, vide ou meublé, et la nouvelle APL.'},
  {k:'i_rh',ic:'users',col:'--c-pea',txt:"La réponse des RH sur l'abondement",sub:'Et le règlement du PEE.'},
  {k:'i_projets',ic:'flag',col:'--c-trains',txt:'Tes projets chiffrés',sub:'Voyages prévus (budget et date), apport visé pour la maison : j\'en ferai des objectifs datés.'}
@@ -43,7 +55,7 @@ const subOf=(it,c)=>typeof it.sub==='function'?it.sub(c):it.sub;
 function monthTasks(ym){
  const c=S.cfg;
  if(ym<c.debutPlan){
-  return {pre:true,items:persoDem().filter(x=>x.pre).map(x=>x.k).concat(['lep','pea','transfert','virements','cartejeune','prime']).map(k=>Object.assign({store:'free'},freeItem(k)))};
+  return {pre:true,items:byDue(persoDem().filter(x=>x.pre).map(x=>x.k).concat(['lep','pea','transfert','virements','cartejeune','prime']).map(k=>Object.assign({store:'free'},freeItem(k))),c)};
  }
  const F=forecast(c),full=isFull(c,ym,F),dest=full?'le PEA':'le LEP',t=[];
  const tot=allocated(c);
@@ -79,7 +91,6 @@ function events(c,P){
  add(ymAdd(c.demenagement,-1),'Donner le préavis du logement actuel (mi-mois)','action',{tasks:['preavis']});
  if(c.primeOn){add(c.debutPlan,"Prime d'activité : refaire le simulateur sur caf.fr et faire la demande dès qu'un montant s'affiche. Elle n'est versée qu'à partir du mois de la demande",'action',{tasks:['prime']});
   add(ymAdd(c.debutPlan,1),"Prime d'activité : relance, si la demande n'est pas encore faite, fais-la ce mois-ci pour ne pas perdre un mois de plus",'action',{tasks:['prime']})}
- add(ymAdd(c.debutPlan,1),"Envoyer à Claude (fil conseiller) 2 ou 3 captures Bankin' de mois normaux, pour vérifier le budget de "+money0(depTotal(c)),'action',{tasks:['i_bankin']});
  add(c.demenagement,'Déménagement : dépôt de '+money(c.depot)+(P.lp>0?', Avance Loca-Pass de '+money(P.lp)+', '+money(P.avance)+' pris sur le matelas':'')+'. Déclarer l\'adresse à la CAF','action',{tasks:['locapass','caf'],s:'Déménagement',ic:'truck'});
  if(c.primeOn)add(c.primeDebut,"Prime d'activité attendue : +"+money(c.prime)+' par mois vers le matelas','money',{s:"Prime d'activité",ic:'euro'});
  if(P.lp>0)add(ymAdd(c.demenagement,3),'Début du remboursement Loca-Pass : '+money(r2(P.rep))+' par mois pendant 25 mois','info');

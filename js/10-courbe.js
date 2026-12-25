@@ -5,7 +5,7 @@ function timeline(c,P,withTasks){
  const nowLi=()=>h('li',{class:'nowm'},h('span',{class:'bul'},icon('pin')),h('div',{class:'m',text:"aujourd'hui"}),h('div',{class:'x',text:'Tu es ici'}));
  ev.forEach(e=>{
   if(!marked&&e.ym>=now){ul.append(nowLi());marked=true}
-  const k=KIND[e.kind],T=withTasks&&e.tasks?e.tasks.map(t=>Object.assign({store:'free'},freeItem(t)||INFO.find(x=>x.k===t))).filter(x=>x.k):[];
+  const k=KIND[e.kind],T=withTasks&&e.tasks?byDue(e.tasks.map(t=>Object.assign({store:'free'},freeItem(t)||INFO.find(x=>x.k===t))).filter(x=>x.k),c):[];
   const dn=T.filter(t=>isDone(t,now)).length,allDone=T.length&&dn===T.length;
   const pill=T.length?(allDone?'Fait':'À faire · '+dn+' / '+T.length):k[0];
   const li=h('li',{class:(e.ym<now&&(!T.length||allDone))?'past':''},h('span',{class:'bul'},icon(allDone?'tick':k[2])),
@@ -210,6 +210,25 @@ function drawProjection(box,sumEl,bilanEl){
  }
 }
 
+
+/* ---------- Parcours : toutes les actions, par date ou par type ---------- */
+const TRI_KEY='optifi-actions-tri';
+function actionsCard(c){
+ if(!S.tri){let v=null;try{v=localStorage.getItem(TRI_KEY)}catch(e){}S.tri=v==='type'?'type':'date'}
+ const body=h('div'),M=[['date','Par date'],['type','Par type']];
+ const B=M.map(([k,t])=>h('button',{type:'button','aria-pressed':String(S.tri===k),text:t,onclick:()=>{S.tri=k;try{localStorage.setItem(TRI_KEY,k)}catch(e){}B.forEach((b,i)=>b.setAttribute('aria-pressed',String(M[i][0]===k)));draw()}}));
+ const draw=()=>{
+  const G=actionGroups(c,S.tri),done=byDue(freeAll().filter(x=>S.free[x.k]).map(x=>Object.assign({store:'free'},x)),c);
+  /* groupes repliables : les deux premiers ouverts, puis comme la personne les laisse */
+  S.grp=S.grp||{};
+  body.replaceChildren(...G.map((g,i)=>{const d=h('details',{class:'act-g'},h('summary',{class:'group-t',text:g.t+' ('+g.items.length+')'}),checklist('act',g.items,ymNow()));
+   d.open=g.t in S.grp?S.grp[g.t]:i<2;d.querySelector('summary').addEventListener('click',()=>{S.grp[g.t]=!d.open});return d}));
+  if(!G.length)body.append(h('p',{class:'muted',text:'Tout est fait.'}));
+  if(done.length){const d=h('details',{class:'why-list'},h('summary',{text:'Déjà fait ('+done.length+')'}),checklist('act',done,ymNow()));d.open=!!S.faitOpen;d.addEventListener('toggle',()=>{S.faitOpen=d.open});body.append(d)}
+ };
+ draw();
+ return cardId('actions-liste','c12',chead('Tes actions',h('div',{class:'seg',role:'group','aria-label':'Trier les actions'},B),'clipboard','--accent'),body);
+}
 
 /* ---------- Parcours : bascule Frise / Calendrier ---------- */
 const PV_KEY='suivi-parcours-vue';
