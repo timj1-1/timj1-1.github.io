@@ -48,7 +48,7 @@ const kfmt=v=>v===0?'0':Math.abs(v)>=1000?(v/1000).toLocaleString('fr-FR',{maxim
 function savingsPlan(c,ym){
  const b=baseCfg(c),F=forecast(c),full=isFull(c,ym,F),row=F.rows.find(r=>r.ym===ym);
  const D=full?{n:'le PEA',ic:'pea',col:'--c-pea'}:{n:'le LEP',ic:'shield',col:'--c-matelas'};
- const pay=c.jourPaie>0?'le '+c.jourPaie:'le jour de paie',auto=!!S.free.virements;
+ const pay=c.jourVirement>0?'le '+c.jourVirement+' du mois':c.jourPaie>0?'le '+c.jourPaie:'le jour de paie',auto=!!S.free.virements;
  const how=(auto?'Virement automatique':'À programmer chez '+perso('banque'))+', '+pay;
  const L=[],add=(k,amt,o)=>{amt=Math.round(amt);if(amt>0)L.push(Object.assign({k,amt},o))};
  const bonus=ym>b.finAlt?bonusApres(b):0;
@@ -106,7 +106,7 @@ function monthCard(){
  const vrow=it=>{
   const on=!pre&&isDone(it,ym),id='ck-acc-sv-'+it.k;
   const body=[badge(it.ic,it.col,'sm'),h('span',{class:'ct'},h('span',{class:'tt',text:it.txt}),h('span',{class:'ts',text:it.sub})),h('span',{class:'amt',text:money0(it.amt)})];
-  if(pre)return h('div',{class:'check sv-row static'},...body);
+  if(pre){const fait=isDone(it,ym);if(fait)body[1]=h('span',{class:'ct'},h('span',{class:'tt',text:it.txt}),h('span',{class:'ts',text:'Déjà fait'}));return h('div',{class:'check sv-row static'+(fait?' done':'')},...body)}
   const cb=h('input',{type:'checkbox',id,checked:on});
   cb.addEventListener('change',()=>{setDone(it,ym,cb.checked);renderAll();const n=$(id);if(n)n.focus({preventScroll:true})});
   return h('label',{class:'check sv-row'+(on?' done':''),for:id},cb,...body);
@@ -208,7 +208,7 @@ function renderAccueil(){
   h('div',{style:'position:relative;z-index:1'},
    h('div',{class:'eyebrow',text:'Épargne totale'}),
    h('div',{class:'hero-num',text:money(total)}),
-   h('div',{class:'hero-sub',text:b.real?'Soldes au '+dateLabel(b.date)+'.':(now<c.debutPlan?'Ton Livret A aujourd\'hui. Mets à jour tes soldes quand le plan démarre.':'Solde de départ. Mets à jour tes soldes pour suivre tes progrès.')}),
+   h('div',{class:'hero-sub',text:b.real?'Soldes au '+dateLabel(b.date)+'.':(now<c.debutPlan?'Ton épargne au départ du plan. Mets à jour tes soldes quand il démarre.':'Solde de départ. Mets à jour tes soldes pour suivre tes progrès.')}),
    (()=>{const L=forecast(c,0,120),lr=L.rows[L.rows.length-1],gR=c.rendement>0?Math.max(0,lr.peaR-lr.pea):0,gL=lr.intCum||0,t=[];
     if(gR>=1)t.push(h('span',null,h('b',{text:'+'+money0(gR)}),' de rendement du PEA'));
     if(Math.abs(gL)>=1)t.push(h('span',null,h('b',{text:(gL>=0?'+':'−')+money0(Math.abs(gL))}),' d\'intérêts du LEP'));
@@ -268,12 +268,12 @@ function drawHero(box,F,showR){
  box.replaceChildren(svg);
 }
 function tipOfMonth(c,ym,full){
- if(ym<c.debutPlan)return ym.slice(5)==='12'?['Noël sort du Livret A cette année, et ce n\'est pas grave','Le plan démarre en janvier. Ce qui restera sur le Livret A partira sur le LEP dès qu\'il sera ouvert, et les enveloppes repartiront de zéro.']:['Mets le plan en place une fois pour toutes','Ouvre le LEP et le PEA, programme les virements du jour de paie. Ensuite, le plan tourne tout seul.'];
+ if(ym<c.debutPlan)return ym.slice(5)==='12'?['Prépare janvier dès maintenant','Le plan démarre en janvier. Dès que le LEP est ouvert, vires-y ton matelas et garde l\'argent de tes projets sur le Livret A.']:['Mets le plan en place une fois pour toutes','Ouvre le LEP et le PEA, programme tes virements. Ensuite, le plan tourne tout seul.'];
  if(ym===ymAdd(c.demenagement,-1)||ym===c.demenagement)return ['Le déménagement est prévu dans le plan','Le reste du dépôt sort du matelas, c\'est normal. Garde les virements automatiques actifs.'];
  if(ym.slice(5)==='12')return ['Décembre coûte plus cher, et c\'est prévu','Paie les fêtes et le train de Noël avec les enveloppes Mois spéciaux et Trains. Le matelas ne bouge pas.'];
  if(full)return ['Matelas complet : change la destination','Redirige le virement du matelas et l\'aide de '+perso('aideDe')+' vers le PEA, et laisse le LEP tel quel.'];
  const T=[
-  ['Épargne d\'abord, dépense ensuite','Les virements partent le jour de la paie. Ce qui reste sur le compte courant, tu peux le dépenser sereinement.'],
+  ['Épargne d\'abord, dépense ensuite','Fais tes virements dès que l\'argent du mois est arrivé. Ce qui reste sur le compte courant, tu peux le dépenser sereinement.'],
   ['Le matelas, c\'est pour les vraies urgences','Une panne, un problème de santé, une perte de revenu. Pas un voyage ni des soldes.'],
   ['Une baisse du PEA ne se vend pas','Tu continues les versements. Sur 10 ans et plus, les baisses passagères comptent peu.'],
   ['Une hausse de revenu ? La moitié en épargne','Avant de t\'habituer au nouveau niveau de vie, augmente tes virements.']
@@ -291,7 +291,7 @@ function potsGrid(b,c,compact){
  return h('div',{class:'pots'+(compact?' compact':'')},POTS.map(p=>{
   const opened=p.k==='matelas'?S.free.lep:p.k==='pea'?S.free.pea:true;
   let mline,aline=p.acc+(opened?'':', à ouvrir');
-  if(p.k==='matelas'){mline=full?'Complet':'+'+money0(toMat)+' par mois';if(!full&&F.reach)aline+=' · complet en '+ymShort(F.reach);if(pre)aline='Ton Livret A actuel, à virer sur le LEP en '+MONTHS[ymParts(c.debutPlan)[1]-1]}
+  if(p.k==='matelas'){mline=full?'Complet':'+'+money0(toMat)+' par mois';if(!full&&F.reach)aline+=' · complet en '+ymShort(F.reach);if(pre)aline='En attente sur ton Livret A, à virer sur le LEP en '+MONTHS[ymParts(c.debutPlan)[1]-1]}
   else if(p.k==='pea')mline=toPea>0.5?'+'+money0(toPea)+' par mois':peaFrom?'Versements dès '+ymShort(peaFrom):'Versements après le matelas';
   else{mline='+'+money0(envTotal(c))+' par mois';if(pre)aline='Repart de zéro en '+MONTHS[ymParts(c.debutPlan)[1]-1]+' : '+ENV.length+' enveloppes'}
   let extra=null;

@@ -1,5 +1,7 @@
 /* Outils de base : formats (€, %), dates et mois */
 'use strict';
+/* numéro de version : à monter avec VERSION dans sw.js et ?v= dans index.html */
+const APP_V=11;
 const $=id=>document.getElementById(id);
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];

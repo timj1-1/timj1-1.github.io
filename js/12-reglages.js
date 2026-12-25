@@ -59,7 +59,7 @@ const SUMS={
  code:()=>pinStored()?'Code demandé à l\'ouverture':'Pas de code',
  profil:()=>[perso('employeur'),perso('banque'),perso('courtier')].join(', '),
  sauvegarde:()=>{const d=lastBackup();return d?'Dernière sauvegarde le '+dateLabel(d):'Aucune sauvegarde pour l\'instant'},
- revenus:c=>money0(c.salaire)+' de salaire, '+money0(c.apl)+' d\'APL, '+money0(c.mere)+' de '+perso('aideDe')+(c.primeOn?', prime '+money0(c.prime):'')+((c.revenus||[]).length?', '+c.revenus.map(x=>x.nom.toLowerCase()+' '+money0(x.montant)).join(', '):''),
+ revenus:c=>money0(c.salaire)+' de salaire, '+money0(c.apl)+' d\'APL, '+money0(c.mere)+' de '+perso('aideDe')+(c.primeOn?', prime '+money0(c.prime):'')+((c.revenus||[]).some(x=>x.montant>0)?', '+c.revenus.filter(x=>x.montant>0).map(x=>x.nom.toLowerCase()+' '+money0(x.montant)).join(', '):''),
  virements:c=>money0(allocated(c))+' par mois : '+money0(c.pots.matelas)+' matelas, '+money0(c.pots.pea)+' PEA, '+money0(envTotal(c))+' Livret A',
  depenses:c=>money0(depTotal(c))+' par mois, dont '+money0(c.cats.logement)+' de logement',
  matelas:c=>'Objectif '+money0(c.cible)+' ('+c.cibleMois+' mois de dépenses), départ en '+ymLabel(c.debutPlan),
@@ -101,7 +101,7 @@ function equation(){
   h('div',{class:'eq'},
    h('div',{class:'eqb'},badge('euro','--c-sal'),h('div',null,h('span',{text:src}),h('b',{text:money0(fl.revenus)}))),
    op('minus'),
-   h('div',{class:'eqb'},badge('cart','--c-speciaux'),h('div',null,h('span',{text:"Dépenses (Bankin')"}),h('b',{text:money0(dep)}))),
+   h('div',{class:'eqb'},badge('cart','--c-speciaux'),h('div',null,h('span',{text:'Dépenses'}),h('b',{text:money0(dep)}))),
    op('equal'),
    h('div',{class:'eqb eqres'},badge('repeat'),h('div',null,h('span',{text:onceAt(c,ry)>0.5?'À virer en '+ymLabel(ry):'À virer chaque mois'}),h('b',{text:money0(fl.epargne)})))
   ),
@@ -127,8 +127,8 @@ function renderReglages(){
   h('div',{style:'margin-top:14px'},switchField("Compter la prime d'activité à partir de "+ymLabel(c.primeDebut),()=>c.primeOn,v=>{c.primeOn=v})),
   revenusEditor()
  ));
- g.append(section('virements','Virements du jour de paie','repeat','--accent',null,
-  h('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px'},h('p',{class:'sub',style:'margin:0',text:'Ce qui part automatiquement vers chaque pot, le jour où tu es payé.'}),capPill()),
+ g.append(section('virements','Virements du mois','repeat','--accent',null,
+  h('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px'},h('p',{class:'sub',style:'margin:0',text:'Ce qui part vers chaque pot chaque mois.'}),capPill()),
   h('div',{class:'form'},
    numField('Matelas (LEP)',()=>c.pots.matelas,v=>{c.pots.matelas=v},null,'shield','--c-matelas'),
    numField('PEA',()=>c.pots.pea,v=>{c.pots.pea=v},null,'pea','--c-pea'),
@@ -137,15 +137,16 @@ function renderReglages(){
   h('div',{class:'form'},ENV.map(([k,n,col,ic])=>numField(n,()=>c.pots[k],v=>{c.pots[k]=v},null,ic,col))),
   h('p',{class:'hint',style:'margin-top:10px',text:"Trains : environ 2 allers-retours l'été à 80-90 € et un à Noël, soit 300 à 400 € par an."}),
   h('div',{class:'subh'},badge('calendar','--accent','xs'),'Quand'),
-  h('div',{class:'form'},numField('Jour de paie (0 si tu ne sais pas encore)',()=>c.jourPaie,v=>{c.jourPaie=Math.min(31,Math.round(v))},'du mois','calendar','--accent')),
+  h('div',{class:'form'},numField('Jour de paie (0 si tu ne sais pas encore)',()=>c.jourPaie,v=>{c.jourPaie=Math.min(31,Math.round(v))},'du mois','calendar','--accent'),
+   numField('Jour des virements (0 : le jour de paie)',()=>c.jourVirement,v=>{c.jourVirement=Math.min(31,Math.round(v))},'du mois','repeat','--accent')),
   h('p',{class:'hint',style:'margin-top:10px',text:"Il sert à dater tes virements dans « Ton épargne du mois »."})
  ));
  g.append(section('depmt','Dépenses moyen terme','wallet','--c-env1',null,
   h('p',{class:'sub',text:'Tes voyages, cadeaux et trains prévus, avec le budget que tu imagines et le mois où ça tombe. Ils apparaissent dans la Projection, partie moyen terme.'}),
   depMTEditor()
  ));
- g.append(section('depenses',"Dépenses prévues (budgets Bankin')",'cart','--c-speciaux',null,
-  h('p',{class:'sub',text:'Sert uniquement à calculer ce qui reste pour épargner. Le suivi des dépenses se fait dans Bankin\'.'}),
+ g.append(section('depenses','Dépenses prévues','cart','--c-speciaux',null,
+  h('p',{class:'sub',text:'Sert uniquement à calculer ce qui reste pour épargner. Le suivi des dépenses se fait dans l\'appli de ta banque.'}),
   h('div',{class:'rows'},CATS.map(([k,n])=>catRow(k,n,CAT_IC[k]))),
   h('div',{class:'total'},h('span',{class:'muted',text:'Total des dépenses'}),h('b',{'data-sum-dep':'1',text:money(depTotal(c))}))
  ));
@@ -325,7 +326,8 @@ function renderReglages(){
  ));
  g.append(section('sauvegarde','Sauvegarde de mes données','shield','--c-matelas',null,
   h('p',{class:'sub',text:window.claude||S.user?"Tes données sont enregistrées dans "+(window.claude?"claude.ai":"ton compte")+". Tu peux aussi en garder une copie dans un fichier, ou la reprendre dans l'app installée.":"Tes données restent uniquement sur cet appareil. Fais une sauvegarde de temps en temps (et avant de changer de téléphone) : elle sert aussi à passer tes données de ton téléphone à ton ordinateur."}),
-  backupBox()
+  backupBox(),
+  h('p',{class:'hint',text:'OptiFi, version '+APP_V+'.'})
  ));
  el.append(g);
 }
@@ -335,8 +337,9 @@ function backupBox(){
   const f=inp.files&&inp.files[0];inp.value='';confirmZone.replaceChildren();if(!f)return;
   const b=await readBackup(f);
   if(!b){msg.textContent="Ce fichier n'est pas une sauvegarde de l'app.";return}
+  if(b.old){msg.textContent='Cette page utilise une ancienne version d\'OptiFi (v'+APP_V+'). Ferme tous les onglets OptiFi, rouvre l\'app, puis importe de nouveau le fichier.';return}
   if(b.ajout){const nd=Array.isArray(b.ajout.demarches)?b.ajout.demarches.length:0,ne=Array.isArray(b.ajout.events)?b.ajout.events.length:0,rm=b.ajout.retirer,pb=b.ajout.perso&&b.ajout.perso.banque;
-   msg.textContent="Fichier d'ajout : "+nd+' démarche'+(nd>1?'s':'')+(ne?' et '+ne+' événement'+(ne>1?'s':''):'')+". "+(rm?"Les démarches qui n'ont plus cours sont retirées"+(pb?' et ta banque devient '+pb:'')+". "+(b.ajout.cfg?'Ton budget prend les nouveaux montants. Tes soldes':'Tes montants, tes soldes')+" et tes cases cochées ne changent pas.":"Ils s'ajoutent à tes données sans rien effacer ; une démarche qui existe déjà est mise à jour.");
+   msg.textContent="Fichier d'ajout : "+nd+' démarche'+(nd>1?'s':'')+(ne?' et '+ne+' événement'+(ne>1?'s':''):'')+". "+(rm?"Les démarches qui n'ont plus cours sont retirées"+(pb?' et ta banque devient '+pb:'')+". "+(b.ajout.cfg?'Ton budget et ton solde de départ prennent les nouveaux montants. Tes relevés de soldes':'Tes montants, tes soldes')+" et tes cases cochées ne changent pas.":"Ils s'ajoutent à tes données sans rien effacer ; une démarche qui existe déjà est mise à jour.");
    confirmZone.append(h('div',{class:'rem-btns',style:'margin-top:8px'},
     h('button',{type:'button',class:'btn primary small',text:'Ajouter à mon parcours',onclick:()=>{const r=applyAjout(b.ajout);renderAll();show('reglages');const m=$('bk-msg');if(m)m.textContent=r.dem+' démarche'+(r.dem>1?'s':'')+' ajoutée'+(r.dem>1?'s':'')+(r.ret?', '+r.ret+' retirée'+(r.ret>1?'s':''):'')+' : retrouve-les dans Parcours.'}}),
     h('button',{type:'button',class:'btn small',text:'Annuler',onclick:()=>{confirmZone.replaceChildren();msg.textContent=''}})));

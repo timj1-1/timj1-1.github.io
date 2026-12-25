@@ -53,7 +53,7 @@ function renderProjection(){
  };
  rng.addEventListener('input',()=>{S.extra=Number(rng.value);paint();drawProjection(box,sum,bilan)});
  paint();
- const etsi=h('div',{class:'lev-a'},h('div',{class:'group-t',style:'margin-top:6px',text:'Épargner plus sur ton budget'}),h('p',{class:'muted',style:'font-size:13.5px',text:"En baissant une catégorie dans Bankin'. La courbe se met à jour."}),h('div',{class:'rangeval'},h('span',{class:'muted',text:'En plus chaque mois'}),val),rng,out);
+ const etsi=h('div',{class:'lev-a'},h('div',{class:'group-t',style:'margin-top:6px',text:'Épargner plus sur ton budget'}),h('p',{class:'muted',style:'font-size:13.5px',text:"En dépensant moins dans une catégorie. La courbe se met à jour."}),h('div',{class:'rangeval'},h('span',{class:'muted',text:'En plus chaque mois'}),val),rng,out);
  S.etsi=etsi;
 
  g.append(sideCard(c,S.etsi));

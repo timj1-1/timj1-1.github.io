@@ -112,7 +112,10 @@ async function exportBackup(msg){
 function readBackup(file){
  return new Promise(res=>{
   const fr=new FileReader();
-  fr.onload=()=>{try{const o=JSON.parse(fr.result);if(o&&o.app==='suivi-budget'&&o.ajout&&typeof o.ajout==='object')return res({ajout:o.ajout});const d=o&&o.app==='suivi-budget'&&o.data;res(d&&d.cfg&&typeof d.cfg==='object'?{when:o.exported||'',d}:null)}catch(e){res(null)}};
+  fr.onload=()=>{try{const o=JSON.parse(fr.result);
+   /* fichier de plan : refusé par une app trop ancienne, qui n'en appliquerait qu'une partie */
+   if(o&&o.app==='suivi-budget'&&o.plan&&typeof o.plan==='object')return res(o.minVersion>APP_V?{old:true}:{ajout:o.plan});
+   if(o&&o.app==='suivi-budget'&&o.ajout&&typeof o.ajout==='object')return res({ajout:o.ajout});const d=o&&o.app==='suivi-budget'&&o.data;res(d&&d.cfg&&typeof d.cfg==='object'?{when:o.exported||'',d}:null)}catch(e){res(null)}};
   fr.onerror=()=>res(null);fr.readAsText(file);
  });
 }
@@ -225,8 +228,9 @@ function renderAccount(){
    (une démarche de même clé est remplacée), sans toucher au reste des données. Validé comme le reste par mergeCfg.
    Facultatif : retirer:{demarches:[clés],events:[morceaux de texte]} enlève ce qui n'a plus cours, perso:{banque:…} met à jour un champ du profil,
    types:{clé:type} range par type des démarches déjà présentes,
-   cfg:{salaire,cats,pots,…} change le budget (AJOUT_CFG), enveloppes:{total,defaut} ne remplace la répartition que si son total est différent. */
-const AJOUT_CFG=['salaire','apl','mere','prime','primeDebut','primeOn','titres','ponctuel'];
+   cfg:{salaire,cats,pots,…} change le budget (AJOUT_CFG), enveloppes:{total,defaut} ne remplace la répartition que si son total est différent,
+   faits:{mois:[clés]} coche des virements du mois déjà faits. */
+const AJOUT_CFG=['salaire','apl','mere','prime','primeDebut','primeOn','titres','ponctuel','jourVirement','soldeMatelas'];
 function applyAjout(a){
  const cur=S.cfg.perso||{},chk=mergeCfg({perso:Object.assign({},a.perso,{demarches:Array.isArray(a.demarches)?a.demarches:[],events:Array.isArray(a.events)?a.events:[]})}).perso;
  const rm=a.retirer||{},lst=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'&&x):[],rk=lst(rm.demarches),rt=lst(rm.events);
@@ -242,6 +246,7 @@ function applyAjout(a){
   if(a.enveloppes&&Math.abs(envTotal(raw)-a.enveloppes.total)>0.5)Object.assign(raw.pots,a.enveloppes.defaut);
   const n=mergeCfg(raw);AJOUT_CFG.concat('cats','pots','cible').forEach(k=>{c[k]=n[k]});
  }
+ if(a.faits&&typeof a.faits==='object')Object.keys(a.faits).filter(validYm).forEach(ym=>lst(a.faits[ym]).forEach(k=>setDone({k,store:'month'},ym,true)));
  saveCfg();
  return {dem:nd.length,ev:ne.length,ret:od0.length-od.length};
 }

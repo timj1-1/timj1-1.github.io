@@ -377,7 +377,7 @@ function monthFlows(c,ym,full){
  const lpc=lpCostAt(c,ym)+onceAt(c,ym),dep=depTotal(c)+lpc,xin=extraIn(c,ym),libre=capacity(c)-allocated(c);
  const toM=full?0:c.pots.matelas+xin-lpc,toP=c.pots.pea+(full?c.pots.matelas+xin-lpc:0);
  const items=[
-  {k:'dep',n:onceAt(c,ym)>0.5?'Dépenses du mois':lpc>0.5?"Dépenses et Loca-Pass":"Dépenses (Bankin')",v:dep,col:'--c-dep'},
+  {k:'dep',n:onceAt(c,ym)>0.5?'Dépenses du mois':lpc>0.5?"Dépenses et Loca-Pass":'Dépenses',v:dep,col:'--c-dep'},
   {k:'matelas',n:'Matelas',v:toM,col:'--c-matelas'},
   {k:'pea',n:'PEA',v:toP,col:'--c-pea'},
   ...ENV.map(([k,n,col])=>({k,n,v:c.pots[k],col}))
