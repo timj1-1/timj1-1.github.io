@@ -20,7 +20,7 @@ function renderActions(){
  g.append(section('infos','Infos à me donner','search','--c-trains',null,
   h('p',{class:'sub',text:'Pour rendre le plan plus juste. Coche une info quand tu me l\'as donnée dans la conversation.'}),
   given().length?h('div',{class:'group-t',text:'Déjà fourni'}):null,given().length?h('div',{class:'eqx',style:'margin:4px 0 12px'},given().map(([ic,t])=>h('span',{class:'pill ok',style:'gap:6px'},icon('tick'),t))):null,
-  h('div',{class:'group-t',text:'À fournir'}),checklist('info',INFO,ymNow())
+  h('div',{class:'group-t',text:'À fournir'}),checklist('info',infoAll(),ymNow())
  ));
  {const V=parcoursView(c,P);g.append(cardId('etapes','c12',chead('Ton parcours',V.seg),h('p',{class:'sub',text:'Échéances, moments importants et démarches, calculés à partir de tes réglages : si tu changes une date ou un montant, tout se recale.'}),V.body))}
  el.append(g);
@@ -46,7 +46,7 @@ function renderConseils(){
   const sp=savingsPlan(c,ry),J=journey(c),showR=S.showR&&c.rendement>0;
   const D=[
    ['wallet','Épargne totale',money0(b.matelas+b.pea+b.livret),"La somme de tes comptes d'épargne : LEP, PEA et Livret A. Elle change quand tu mets à jour tes soldes."],
-   ['repeat','À virer chaque mois',money0(sp.total),"Tout ce qui quitte ton compte courant vers l'épargne en "+ymLabel(ry)+" : "+money0(sp.long)+" vers le matelas ou le PEA, "+money0(sp.env)+" vers les projets du Livret A. C'est le même chiffre partout dans l'app."],
+   ['repeat',onceAt(c,ry)>0.5?'À virer en '+ymLabel(ry):'À virer chaque mois',money0(sp.total),"Tout ce qui quitte ton compte courant vers l'épargne en "+ymLabel(ry)+" : "+money0(sp.long)+" vers le matelas ou le PEA, "+money0(sp.env)+" vers les projets du Livret A. C'est le même chiffre partout dans l'app."],
    ['percent','Part de tes revenus',pct(fl.revenus>0?sp.total/fl.revenus:0),"Sur "+money0(fl.revenus)+" de revenus : "+pct(fl.revenus>0?sp.long/fl.revenus:0)+" d'épargne et "+pct(fl.revenus>0?sp.env/fl.revenus:0)+" de projets."],
    ['shield','Matelas complet',P.already?'Déjà':P.reach?cap1(ymLabel(F.reach||P.reach)):'Après 24 mois',"Le mois où le LEP atteint "+money0(c.cible)+", soit "+c.cibleMois+" mois de dépenses. Recalculé à chaque mise à jour de tes soldes."],
    ['flow','Ta phase',J.phase===0?'Mise en place':J.phase===1?'Phase 1':'Phase 2',"Mise en place : ouvrir les comptes. Phase 1 : tout ce qui va à l'épargne remplit le matelas. Phase 2, une fois plein : ces mêmes montants partent au PEA."],
@@ -99,15 +99,18 @@ function drawSankey(box){
  if(c.primeOn&&c.prime>0&&ym>=c.primeDebut&&ym<=c.finAlt)src.push({k:'prime',n:"Prime d'activité",v:c.prime,col:'--c-prime'});
  (c.revenus||[]).forEach((x,i)=>{if(x.montant>0&&srcActive(x,ym))src.push({k:'rev'+i,n:x.nom,v:x.montant,col:'--c-rev'})});
  const L={};const add=(s,t,v)=>{if(v>0.5){const key=s+'>'+t;L[key]=(L[key]||0)+v}};
- const lpc=lpCostAt(c,ym);
+ const lpc=lpCostAt(c,ym),once=phase2?0:onceAt(c,ym);
  const dA=Math.min(c.apl,depTotal(c));add('apl','dep',dA);
  let rem=c.salaire+c.apl-dA;const d=Math.min(depTotal(c)-dA,rem);add('sal','dep',d);rem-=d;
- if(lpc>0.5){add('sal','lp',lpc);rem-=lpc}
- ['matelas','pea',...ENV.map(e=>e[0])].forEach(k=>{const v=Math.max(0,Math.min(k==='matelas'?c.pots[k]-lpc:c.pots[k],rem));add('sal',phase2&&k==='matelas'?'pea':k,v);rem-=v});
+ /* Loca-Pass et dépense unique : pris sur la part du salaire prévue pour le matelas, puis sur l'aide familiale et la prime */
+ let mat=c.pots.matelas;
+ [['lp',lpc],['once',once]].forEach(([t,v])=>{const a=Math.min(v,mat);add('sal',t,a);mat-=a;rem-=a;v-=a;
+  src.filter(s=>s.k!=='sal'&&s.k!=='apl').forEach(s=>{const b=Math.min(v,s.v);add(s.k,t,b);s.v-=b;v-=b})});
+ ['matelas','pea',...ENV.map(e=>e[0])].forEach(k=>{const v=Math.max(0,Math.min(k==='matelas'?mat:c.pots[k],rem));add('sal',phase2&&k==='matelas'?'pea':k,v);rem-=v});
  add('sal','libre',rem);
  src.filter(s=>s.k!=='sal'&&s.k!=='apl').forEach(s=>add(s.k,phase2?'pea':'matelas',s.v));
  const links=Object.entries(L).map(([k,v])=>{const [s,t]=k.split('>');return {s,t,v}});
- const TG=[{k:'dep',n:"Dépenses (Bankin')",col:'--c-dep'},{k:'lp',n:'Loca-Pass',col:'--faint'},{k:'matelas',n:'Matelas (LEP)',col:'--c-matelas'},{k:'pea',n:'PEA',col:'--c-pea'},...ENV.map(([k,n,col])=>({k,n:n==='Voyages et week-ends'?'Voyages':n==='Trains vers le Sud'?'Trains':n,col})),{k:'libre',n:'Non réparti',col:'--faint'}];
+ const TG=[{k:'dep',n:"Dépenses (Bankin')",col:'--c-dep'},{k:'lp',n:'Loca-Pass',col:'--faint'},{k:'once',n:'Dépense unique',col:'--c-speciaux'},{k:'matelas',n:'Matelas (LEP)',col:'--c-matelas'},{k:'pea',n:'PEA',col:'--c-pea'},...ENV.map(([k,n,col])=>({k,n:n==='Voyages et week-ends'?'Voyages':n==='Trains vers le Sud'?'Trains':n,col})),{k:'libre',n:'Non réparti',col:'--faint'}];
  const sum=(arr,f)=>arr.reduce((a,l)=>a+(f(l)?l.v:0),0);
  const left=src.map(s=>Object.assign({},s,{v:sum(links,l=>l.s===s.k)})).filter(s=>s.v>0.5);
  const right=TG.map(t=>Object.assign({},t,{v:sum(links,l=>l.t===t.k)})).filter(t=>t.v>0.5);
@@ -148,7 +151,7 @@ function drawSankey(box){
   svg.append(svText({x:W-bw+10,y:y0-6,class:'tt',style:'fill:var(--c-env1)'},'Livret A · '+money0(et)));
  }
  right.forEach(nd=>{svg.append(sv('rect',{x:W-nodeW,y:nd.y,width:nodeW,height:nd.h,rx:4,style:'fill:var('+nd.col+')'}));label(nd,W-nodeW-8,'end')});
- const sumT=links.filter(l=>l.t!=='dep'&&l.t!=='lp'&&l.t!=='libre').reduce((a,l)=>a+l.v,0);
+ const sumT=links.filter(l=>l.t!=='dep'&&l.t!=='lp'&&l.t!=='once'&&l.t!=='libre').reduce((a,l)=>a+l.v,0);
  box.replaceChildren(h('p',{class:'sk-cap',text:cap1(ymLabel(ym))+' : '+money0(sumT)+' virés vers l\'épargne, comme sur l\'accueil.'}),svg);
 }
 
@@ -158,5 +161,5 @@ function consCard(){
  const url=perso('conseiller');if(!/^https:\/\//.test(url))return null;
  return h('div',{class:'card c12 cons-fab',id:'conseiller'},badge('users','--accent','lg'),
   h('p',null,h('b',{text:'Une question d\'argent ?'}),'Ton conseiller connaît ton plan.'),
-  h('a',{class:'btn primary cons-go',href:url,target:'_blank',rel:'noopener'},'Parler à mon conseiller'));
+  h('a',{class:'btn primary cons-go',href:url,target:'_blank',rel:'noopener'},'Parler à mon conseiller financier'));
 }

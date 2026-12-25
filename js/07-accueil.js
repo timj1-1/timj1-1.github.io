@@ -53,13 +53,18 @@ function savingsPlan(c,ym){
  const L=[],add=(k,amt,o)=>{amt=Math.round(amt);if(amt>0)L.push(Object.assign({k,amt},o))};
  const bonus=ym>b.finAlt?bonusApres(b):0;
  const lpCost=lpCostAt(b,ym);
- add('v_sal',b.pots.matelas+bonus-lpCost,{ic:D.ic,col:D.col,txt:'Du salaire vers '+D.n,sub:how+(bonus>0.5?' (dont '+money0(bonus)+' venus du CDI)':'')+(lpCost>0.5?' (après '+money0(lpCost)+' de Loca-Pass)':'')});
+ /* si le Loca-Pass ou une dépense unique dépasse la part du salaire, le reste est pris sur l'aide familiale puis la prime */
+ const once=onceAt(b,ym);let sal=b.pots.matelas+bonus-lpCost-once,mere=mereAt(b,ym),prime=primeAt(b,ym);
+ if(sal<0){const p=Math.min(mere,-sal);mere-=p;sal+=p}
+ if(sal<0){const p=Math.min(prime,-sal);prime-=p;sal=0}
+ add('v_sal',sal,{ic:D.ic,col:D.col,txt:'Du salaire vers '+D.n,sub:how+(bonus>0.5?' (dont '+money0(bonus)+' venus du CDI)':'')+(lpCost>0.5?' (après '+money0(lpCost)+' de Loca-Pass)':'')});
  add('v_pea',b.pots.pea,{ic:'pea',col:'--c-pea',txt:'Du salaire vers le PEA',sub:how});
  const SH={voyages:'voyages',trains:'trains',speciaux:'mois spéciaux',equipement:'équipement'};
  add('v_liv',envTotal(b),{ic:'wallet',col:'--c-env1',txt:'Du salaire vers le Livret A',sub:how+' : '+ENV.filter(([k])=>b.pots[k]>0).map(([k,n])=>(SH[k]||n)+' '+money0(b.pots[k])).join(', ')});
- if(ym<=b.mereFin&&b.mere>0)add('v_mere',b.mere,{ic:'user',col:'--c-mere',txt:'De '+perso('aideDe')+' vers '+D.n,sub:"Dès que l'argent arrive, en fin de mois"});
- if(primeAt(b,ym)>0)add('v_prime',primeAt(b,ym),{ic:'euro',col:'--c-prime',txt:"De la prime d'activité vers "+D.n,sub:"Dès qu'elle arrive"});
+ add('v_mere',mere,{ic:'user',col:'--c-mere',txt:'De '+perso('aideDe')+' vers '+D.n,sub:"Dès que l'argent arrive, en fin de mois"});
+ add('v_prime',prime,{ic:'euro',col:'--c-prime',txt:"De la prime d'activité vers "+D.n,sub:"Dès qu'elle arrive"});
  const notes=[];
+ if(once>0.5)notes.push(cap1(ymLabel(ym))+' : '+money0(once)+' de moins vers '+D.n+' ('+b.ponctuel.filter(x=>x.ym===ym).map(x=>x.nom).join(', ')+'). Le mois suivant revient au montant normal.');
  if(lpCost>0.5)notes.push('Le remboursement du Loca-Pass ('+money0(lpCost)+' par mois, prélevé à part) vient en plus de tes dépenses : je l\'ai déjà retiré de ton virement du salaire.');
  if(b.primeOn&&ym<b.primeDebut&&b.prime>0)notes.push("La prime d'activité ("+money0(b.prime)+') s\'ajoutera dès '+ymLabel(b.primeDebut)+', vers '+D.n+'.');
  if(!full&&F.reach===ym&&row){const tot=b.pots.matelas+extraIn(b,ym)-lpCost,m=Math.max(0,Math.round(row.toMat)),pp=Math.round(tot-m);if(pp>0)notes.push('Ce mois-ci ton matelas se complète : '+money0(m)+' vont au LEP, et les '+money0(pp)+' restants au PEA.')}
@@ -107,11 +112,11 @@ function monthCard(){
   return h('label',{class:'check sv-row'+(on?' done':''),for:id},cb,...body);
  };
  const notes=sp.notes.filter(t=>!t.startsWith('Matelas complet en'));
- const totBox=h('div',{class:'sv-top'},h('div',{class:'sv-tot'},money0(sp.total),h('small',null,(pre?'à virer chaque mois, dès '+ymLabel(ym):'à virer en '+mois)+' : '+money0(sp.long)+' d\'épargne et '+money0(sp.env)+' de projets')));
+ const totBox=h('div',{class:'sv-top'},h('div',{class:'sv-tot'},money0(sp.total),h('small',null,(pre?(onceAt(c,ym)>0.5?'à virer en ':'à virer chaque mois, dès ')+ymLabel(ym):'à virer en '+mois)+' : '+money0(sp.long)+' d\'épargne et '+money0(sp.env)+' de projets')));
  const body=pre?[
   h('div',{class:'group-t',style:'margin-top:4px',text:'À faire maintenant'}),checklist('acc',tasks,now),
   h('div',{class:'mc-sep'}),
-  h('div',{class:'group-t',text:'Puis chaque mois'}),totBox,h('div',null,vItems.map(vrow))
+  h('div',{class:'group-t',text:onceAt(c,ym)>0.5?'Le premier mois':'Puis chaque mois'}),totBox,h('div',null,vItems.map(vrow))
  ]:[
   totBox,h('div',null,vItems.map(vrow)),
   tasks.length?h('div',{class:'group-t',text:'Aussi ce mois-ci'}):null,tasks.length?checklist('acc',tasks,now):null
