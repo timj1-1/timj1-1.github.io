@@ -16,6 +16,7 @@ function renderActions(){
   (()=>{const L=remEvents(c,P);if(!L.length)return null;const m=h('small',{class:'hint',style:'display:block;margin-top:6px'});
    return h('div',{style:'margin-top:12px'},h('p',{class:'sub',text:L.length+' démarche'+(L.length>1?'s':'')+' à venir. Un seul fichier les ajoute toutes à ton calendrier, avec une alerte le jour même.'}),
     h('button',{type:'button',class:'btn primary small',text:'Ajouter tous les rappels au calendrier',onclick:()=>saveEvIcs(L,'rappels-parcours.ics',m)}),m)})()));
+ g.append(actionsCard(c));
  g.append(section('infos','Infos à me donner','search','--c-trains',null,
   h('p',{class:'sub',text:'Pour rendre le plan plus juste. Coche une info quand tu me l\'as donnée dans la conversation.'}),
   given().length?h('div',{class:'group-t',text:'Déjà fourni'}):null,given().length?h('div',{class:'eqx',style:'margin:4px 0 12px'},given().map(([ic,t])=>h('span',{class:'pill ok',style:'gap:6px'},icon('tick'),t))):null,

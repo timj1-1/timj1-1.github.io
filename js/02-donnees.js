@@ -48,6 +48,8 @@ const UI_KEY='suivi-ui';
 const saveUI=()=>{try{localStorage.setItem(UI_KEY,JSON.stringify({infl:S.infl,ltM:S.ltM,ltY:S.ltY}))}catch(e){}};
 const PERSO_DEF={employeur:'ton employeur',aideDe:'ta famille',banque:'ta banque',courtier:'ton courtier',ville:'',participation:'',conseiller:''};
 const perso=k=>{const p=(typeof S!=='undefined'&&S.cfg&&S.cfg.perso)||{};return typeof p[k]==='string'&&p[k]?p[k]:PERSO_DEF[k]};
+/* types d'actions du parcours, dans l'ordre d'affichage */
+const TYPES={docs:'Documents à envoyer',banque:'Nouvelle banque',abos:'Abonnements',aides:'Aides',epargne:'Épargne',transport:'Transport',logement:'Logement',impots:'Impôts',travail:'Travail et carrière',projets:'Projets de vie',autre:'Autres'};
 /* démarches et événements personnels, dans les données (perso.demarches, perso.events) */
 const persoDem=()=>{const d=S.cfg&&S.cfg.perso&&S.cfg.perso.demarches;return Array.isArray(d)?d:[]};
 const persoEv=()=>{const d=S.cfg&&S.cfg.perso&&S.cfg.perso.events;return Array.isArray(d)?d:[]};
@@ -91,7 +93,7 @@ function mergeCfg(raw){
   const str=(v,n)=>typeof v==='string'?v.slice(0,n):undefined,day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:undefined;
   if(Array.isArray(raw.perso.demarches))p.demarches=raw.perso.demarches.filter(x=>x&&typeof x.k==='string'&&typeof x.txt==='string').slice(0,80).map(x=>{
    const o={k:x.k.slice(0,30),txt:x.txt.slice(0,200),ic:str(x.ic,20)||'clipboard',col:/^--[a-z0-9-]+$/.test(x.col||'')?x.col:'--accent',g:str(x.g,12)||'now'};
-   if(str(x.sub,400))o.sub=x.sub.slice(0,400);if(str(x.gain,80))o.gain=x.gain.slice(0,80);if(day(x.due))o.due=x.due;if(x.pre===true)o.pre=true;return o});
+   if(str(x.sub,400))o.sub=x.sub.slice(0,400);if(str(x.gain,80))o.gain=x.gain.slice(0,80);if(day(x.due))o.due=x.due;if(x.pre===true)o.pre=true;if(typeof x.type==='string'&&Object.hasOwn(TYPES,x.type))o.type=x.type;return o});
   if(Array.isArray(raw.perso.events))p.events=raw.perso.events.filter(x=>x&&validYm(x.ym)&&typeof x.txt==='string'&&['alert','action','money','goal','info'].includes(x.kind)).slice(0,80).map(x=>{
    const o={ym:x.ym,txt:x.txt.slice(0,300),kind:x.kind};
    if(Array.isArray(x.tasks))o.tasks=x.tasks.filter(t=>typeof t==='string').slice(0,12).map(t=>t.slice(0,30));if(day(x.day))o.day=x.day;if(str(x.s,40))o.s=x.s.slice(0,40);if(str(x.ic,20))o.ic=x.ic.slice(0,20);return o});

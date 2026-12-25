@@ -58,7 +58,7 @@ if(typeof ResizeObserver!=='undefined'){
 }
 
 /* ---------- démarrage ---------- */
-if(location.protocol==='file:')window.__t={S,envCheck,tauxAt,impotEst,primeEst,aplEst,bonusApres,revenuAt,trainDeVie,salDelta,netDelta,applyAjout,contexte,aplApresOf,primeApresOf,impotOf,depOcc,depMTAt,envSplit,enfantsMois,enfantsPonctuel,allocFam,mariageOut,locatif,locMois,locOut,endettement,mtObjectifs,mergeCfg,revPerso,loyerMois,voitureMois,voiturePonctuel,chomPerte,chomActif,lepReel,remEvents,evDay,project,forecast,feasLong,feasibility,monthFlows,capacity,allocated,depTotal,envTotal,extraIn,isFull,current,events,afterFull,planAt,enfantMois,enfantPonctuel,maisonDelta,maison,cibleAt,savingsPlan,balStatus,renderAll};
+if(location.protocol==='file:')window.__t={S,envCheck,tauxAt,impotEst,primeEst,aplEst,bonusApres,revenuAt,trainDeVie,salDelta,netDelta,applyAjout,actionGroups,contexte,aplApresOf,primeApresOf,impotOf,depOcc,depMTAt,envSplit,enfantsMois,enfantsPonctuel,allocFam,mariageOut,locatif,locMois,locOut,endettement,mtObjectifs,mergeCfg,revPerso,loyerMois,voitureMois,voiturePonctuel,chomPerte,chomActif,lepReel,remEvents,evDay,project,forecast,feasLong,feasibility,monthFlows,capacity,allocated,depTotal,envTotal,extraIn,isFull,current,events,afterFull,planAt,enfantMois,enfantPonctuel,maisonDelta,maison,cibleAt,savingsPlan,balStatus,renderAll};
 renderAll();
 show(location.hash.slice(1));
 initStore();

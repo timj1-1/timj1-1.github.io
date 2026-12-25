@@ -184,6 +184,9 @@ main.wrap{padding-top:6px;padding-bottom:60px}
 .plain li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-top:8px}
 .group-t{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 0 4px}
 .group-t:first-child{margin-top:0}
+.act-g{border-top:1px solid var(--line)}
+.act-g:first-child{border-top:0}
+.act-g>summary.group-t{cursor:pointer;margin:0;padding:12px 0}
 /* prochaine étape */
 .next{background:linear-gradient(160deg,var(--accent-soft),var(--surface) 70%)}
 .next .when{font-size:24px;font-weight:800;letter-spacing:-.02em;text-transform:capitalize}
