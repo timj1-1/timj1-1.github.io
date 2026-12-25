@@ -45,7 +45,7 @@ const dueOf=(it,c)=>typeof it.due==='function'?it.due(c):it.due||null;
 /* « Déjà fourni » : liste personnelle, dans les données (perso.given), voir given() */
 const INFO=[
  {k:'i_paie',ic:'calendar',col:'--accent',txt:'Ton jour de paie',sub:'Pour dater les virements automatiques et les rappels du mois.'},
- {k:'i_livret',ic:'wallet',col:'--c-voyages',txt:'Ton solde du Livret A après Noël',sub:'À saisir début janvier dans « Mes soldes » : c\'est ce qui partira sur le LEP.'},
+ {k:'i_livret',ic:'wallet',col:'--c-voyages',txt:'Ton solde du Livret A après Noël',sub:'À saisir début janvier dans « Mes soldes » : le LEP recevra ce solde, sauf l\'argent de tes projets.'},
  {k:'i_docs',ic:'mail',col:'--c-speciaux',txt:'Documents à envoyer au conseiller',sub:'Les opérations de ton compte ce mois-ci, tes deux derniers bulletins de paie et le solde de tous tes comptes : c\'est ce qu\'il faut pour refaire le budget.'},
  {k:'i_logement',ic:'home',col:'--c-pea',txt:'Le nouveau logement',sub:'Loyer, charges, dépôt exact, vide ou meublé, et la nouvelle APL.'},
  {k:'i_rh',ic:'users',col:'--c-pea',txt:"La réponse des RH sur l'abondement",sub:'Et le règlement du PEE.'},
