@@ -68,14 +68,15 @@ function monthTasks(ym){
   t.push(Object.assign({store:'free'},freeItem('caf')));
  }
  if(ym.slice(5)==='12')t.push({k:'dec',ic:'speciaux',col:'--c-speciaux',store:'month',txt:'Payer les dépenses de fêtes avec le pot Mois spéciaux',sub:'Pas avec le matelas.'});
- t.push({k:'point',ic:'clock',col:'--c-pea',store:'month',txt:'Faire le point de 5 minutes',sub:"Mettre à jour tes soldes ici, jeter un œil au budget dans Bankin'."});
+ t.push({k:'point',ic:'clock',col:'--c-pea',store:'month',txt:'Faire le point de 5 minutes',sub:"Mettre à jour tes soldes ici, jeter un œil à tes dépenses dans l'appli de ta banque."});
  return {pre:false,items:t};
 }
 function events(c,P){
  const ev=[],add=(ym,txt,kind,o)=>ev.push(Object.assign({ym,txt,kind},o||{}));
  add(ymAdd(c.debutPlan,-1),'Mise en place : ouvrir les comptes, programmer les virements','action',{tasks:freeAll().filter(f=>f.g==='now').map(f=>f.k)});
  persoEv().forEach(e=>add(e.ym,e.txt,e.kind,{tasks:e.tasks,day:e.day,s:e.s,ic:e.ic}));
- add(c.debutPlan,'Premiers virements automatiques le jour de la paie','money',{s:'Premiers virements',ic:'repeat'});
+ /* une démarche « virements » personnelle porte sa propre date */
+ if(!persoDem().some(x=>x.k==='virements'))add(c.debutPlan,'Premiers virements automatiques le jour de la paie','money',{s:'Premiers virements',ic:'repeat'});
  add(ymAdd(c.entree,3),"3 mois d'ancienneté : droit à la participation de "+perso('employeur'),'info');
  /* veille : revérifier les taux et la conjoncture, chaque année aux mêmes dates */
  {const now=ymNow(),y0=Number(now.slice(0,4)),fin=ymAdd(now,24),V=[
@@ -137,7 +138,8 @@ function calItems(c,P){
 /* les dates qui reviennent chaque mois : paie et mise à jour des soldes */
 function calRecurring(c,ym){
  const r=[],dd=d=>ym+'-'+String(Math.min(d,daysIn(ym))).padStart(2,'0');
- if(c.jourPaie>0)r.push({date:dd(c.jourPaie),exact:true,rec:true,kind:'money',txt:'Jour de paie'+(ym>=c.debutPlan?' : les virements automatiques partent':''),ic:'briefcase',col:'--c-pea'});
+ if(c.jourPaie>0)r.push({date:dd(c.jourPaie),exact:true,rec:true,kind:'money',txt:'Jour de paie'+(ym>=c.debutPlan&&!c.jourVirement?' : les virements automatiques partent':''),ic:'briefcase',col:'--c-pea'});
+ if(ym>c.debutPlan&&c.jourVirement>0)r.push({date:dd(c.jourVirement),exact:true,rec:true,kind:'money',txt:"Virements d'épargne du mois",ic:'repeat',col:'--accent'});
  if(ym>=c.debutPlan&&c.jourRappel>0)r.push({date:dd(c.jourRappel),exact:true,rec:true,kind:'action',txt:'Mettre à jour tes soldes (5 minutes)',ic:'clock',col:'--c-matelas'});
  return r;
 }

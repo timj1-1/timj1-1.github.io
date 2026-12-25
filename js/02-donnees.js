@@ -1,7 +1,7 @@
 /* Données par défaut, état S, fusion et nettoyage des données enregistrées */
 'use strict';
 /* ---------- données par défaut ---------- */
-const CATS=[['logement','Logement'],['alim','Alimentation et restos'],['loisirs','Loisirs et sorties'],['sante','Santé'],['abo','Abonnements'],['transport','Auto et transport'],['achats','Achats et shopping'],['divers','Divers'],['banque','Banque']];
+const CATS=[['logement','Logement'],['alim','Courses'],['loisirs','Restos, bars et sorties'],['sante','Santé'],['abo','Abonnements'],['transport','Transport'],['achats','Achats et shopping'],['divers','Divers'],['banque','Banque']];
 const DEF={
  salaire:1600,apl:0,mere:0,mereFin:'2028-10',prime:0,primeDebut:'2027-03',primeOn:false,
  cats:{logement:700,alim:300,loisirs:150,sante:50,abo:40,transport:50,achats:60,divers:30,banque:5},
@@ -40,6 +40,8 @@ const DEF={
  locOn:false,locDate:'2035-01',locPrix:120000,locApport:10,locNotaire:7.5,locTaux:3.9,locDuree:20,locAssur:0.3,locLoyer:600,locCharges:30,
  /* titres-restaurant par mois (pour info : réservés à la nourriture, hors budget et épargne) */
  titres:0,
+ /* jour du mois des virements d'épargne, 0 = le jour de la paie */
+ jourVirement:0,
  /* dépenses uniques prises sur l'épargne d'un mois : {ym,montant,nom} */
  ponctuel:[],
  /* infos personnelles (employeur, banque, ville...) : jamais dans le code, seulement dans les données de l'utilisateur */
@@ -82,6 +84,7 @@ function mergeCfg(raw){
  ['primeOn','locapass','sideOn','enfantOn','enfantAides','maisonOn','salOn','maisonSeul','loyerOn','voitureOn','chomOn','enfant2On','mariageOn','locOn','maisonPee'].forEach(k=>{if(typeof raw[k]==='boolean')c[k]=raw[k]});
  ['sideDebut','enfantDate','maisonDate','salDate','loyerDate','voitureDate','chomDate','enfant2Date','mariageDate','locDate'].forEach(k=>{if(validYm(raw[k]))c[k]=raw[k]});
  [['sideAmt',1e5],['salMontant',1e6],['salPart',100],['enfantPart',100],['enfantNaissance',2100],['maisonPrix',5e6],['maisonPart',100],['maisonApport',100],['maisonNotaire',20],['maisonGarantie',10],['maisonTaux',15],['maisonDuree',30],['maisonAssur',3],['maisonTaxe',1e5],['maisonEntretien',10],['lepTaux',10],['loyerHausse',1e5],['voiturePrix',1e6],['voitureMois',1e5],['chomMois',24],['chomTaux',100],['mariageCout',1e6],['mariagePart',100],['locPrix',5e6],['locApport',100],['locNotaire',20],['locTaux',15],['locDuree',30],['locAssur',3],['locLoyer',1e5],['locCharges',100],['peeSolde',1e7],['peeAn',1e6]].forEach(([k,mx])=>{if(num(raw[k],mx))c[k]=raw[k]});
+ if(Number.isInteger(raw.jourVirement)&&raw.jourVirement>=0&&raw.jourVirement<=31)c.jourVirement=raw.jourVirement;
  if(num(raw.titres,1e4))c.titres=raw.titres;
  if(Array.isArray(raw.ponctuel))c.ponctuel=raw.ponctuel.filter(x=>x&&validYm(x.ym)&&num(x.montant,1e6)).slice(0,20).map(x=>({ym:x.ym,montant:x.montant,nom:typeof x.nom==='string'?x.nom.slice(0,40):'Dépense unique'}));
  if(Array.isArray(raw.depMT))c.depMT=raw.depMT.filter(x=>x&&typeof x==='object'&&validYm(x.mois)).slice(0,40).map(x=>({nom:typeof x.nom==='string'?x.nom.slice(0,40):'Dépense',montant:num(x.montant,1e6)?x.montant:0,mois:x.mois,env:ENV_KEYS.includes(x.env)?x.env:'voyages',freq:[0,12,24].includes(x.freq)?x.freq:x.annuel===true?12:0}));

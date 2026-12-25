@@ -58,11 +58,13 @@ if(typeof ResizeObserver!=='undefined'){
 }
 
 /* ---------- démarrage ---------- */
-if(location.protocol==='file:')window.__t={S,envCheck,tauxAt,impotEst,primeEst,aplEst,bonusApres,revenuAt,trainDeVie,salDelta,netDelta,applyAjout,actionGroups,contexte,aplApresOf,primeApresOf,impotOf,depOcc,depMTAt,envSplit,enfantsMois,enfantsPonctuel,allocFam,mariageOut,locatif,locMois,locOut,endettement,mtObjectifs,mergeCfg,revPerso,loyerMois,voitureMois,voiturePonctuel,chomPerte,chomActif,lepReel,remEvents,evDay,project,forecast,feasLong,feasibility,monthFlows,capacity,allocated,depTotal,envTotal,extraIn,isFull,current,events,afterFull,planAt,enfantMois,enfantPonctuel,maisonDelta,maison,cibleAt,savingsPlan,balStatus,renderAll};
+if(location.protocol==='file:')window.__t={S,APP_V,readBackup,envCheck,tauxAt,impotEst,primeEst,aplEst,bonusApres,revenuAt,trainDeVie,salDelta,netDelta,applyAjout,actionGroups,contexte,aplApresOf,primeApresOf,impotOf,depOcc,depMTAt,envSplit,enfantsMois,enfantsPonctuel,allocFam,mariageOut,locatif,locMois,locOut,endettement,mtObjectifs,mergeCfg,revPerso,loyerMois,voitureMois,voiturePonctuel,chomPerte,chomActif,lepReel,remEvents,evDay,project,forecast,feasLong,feasibility,monthFlows,capacity,allocated,depTotal,envTotal,extraIn,isFull,current,events,afterFull,planAt,enfantMois,enfantPonctuel,maisonDelta,maison,cibleAt,savingsPlan,balStatus,renderAll};
 renderAll();
 show(location.hash.slice(1));
 initStore();
 /* app installable : mode hors ligne (pas dans claude.ai ni en local) */
-if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})});
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();
+ /* app restée ouverte : on cherche une nouvelle version à chaque retour dessus */
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{})});
 /* une nouvelle version vient de prendre la main : on recharge une fois pour l'utiliser tout de suite */
 if('serviceWorker' in navigator&&navigator.serviceWorker.controller){let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl)return;rl=true;location.reload()})}

@@ -58,18 +58,18 @@ function renderConseils(){
 
  g.append(cardId('regles','c7',chead('Les règles à suivre'),h('p',{class:'sub',text:'Peu de règles, mais tenues dans la durée.'}),
   h('ol',{class:'rules'},[
-   ['repeat',"Tu épargnes d'abord, tu dépenses ensuite","Les virements partent le jour de la paie, avant toute dépense."],
+   ['repeat',"Tu épargnes d'abord, tu dépenses ensuite","Les virements partent dès que l'argent du mois est arrivé, avant les dépenses."],
    ['shield',"Le matelas sert aux vraies urgences","Perte de revenu, santé, réparation indispensable. Un voyage ou des soldes n'en sont pas."],
    ['refresh',"Si tu puises dans le matelas, tu le reconstitues d'abord","Le PEA attend que le matelas soit de nouveau plein."],
    ['lock',"Une baisse du PEA ne se vend pas","Tu continues les versements comme prévu. Tu achètes simplement moins cher ce mois-là."],
    ['speciaux',"Les dépassements se rattrapent avec le Livret A","D'abord l'enveloppe Mois spéciaux, puis Voyages. Jamais avec le matelas."],
    ['up',"Chaque hausse de revenu : la moitié en épargne","Prime, CDI, augmentation : augmente tes virements avant de t'habituer au nouveau niveau de vie."],
-   ['clock',"5 minutes par mois","Mettre à jour tes soldes ici. Le détail des dépenses reste dans Bankin'."]
+   ['clock',"5 minutes par mois","Mettre à jour tes soldes ici. Le détail des dépenses reste dans l'appli de ta banque."]
   ].map(([ic,a,b])=>h('li',null,badge(ic,'--accent','sm'),h('div',null,h('b',{text:a}),h('span',{text:b})))))));
 
  const st=h('div',{class:'stack c5'});
  st.append(card('',chead('Si un mois dérape'),h('p',{class:'sub',text:'Ça arrivera, et ce n\'est pas grave.'}),h('ol',{class:'steps'},
-  [['search','--c-speciaux',"Repère la catégorie qui dépasse dans Bankin'."],['speciaux','--c-env3',"Couvre le dépassement avec l'enveloppe Mois spéciaux."],['voyages','--c-voyages',"Si ça ne suffit pas, réduis le pot Voyages ce mois-là."],['lock','--c-matelas','Garde les virements du matelas et du PEA tels quels.']].map(([ic,col,b])=>h('li',null,badge(ic,col,'xs'),h('span',{text:b}))))));
+  [['search','--c-speciaux',"Repère la catégorie qui dépasse dans l'appli de ta banque."],['speciaux','--c-env3',"Couvre le dépassement avec l'enveloppe Mois spéciaux."],['voyages','--c-voyages',"Si ça ne suffit pas, réduis le pot Voyages ce mois-là."],['lock','--c-matelas','Garde les virements du matelas et du PEA tels quels.']].map(([ic,col,b])=>h('li',null,badge(ic,col,'xs'),h('span',{text:b}))))));
  st.append(card('',chead('Quand ta situation change'),h('ul',{class:'plain'},
   h('li',null,h('span',{text:"CDI ou nouveau salaire : mets à jour les Réglages, puis augmente les virements avec la moitié de la hausse."})),
   h('li',null,h('span',{text:"Plus de charges (loyer plus cher, voiture, enfants) : mets à jour tes budgets, l'objectif du matelas suit tout seul."})),
@@ -110,7 +110,7 @@ function drawSankey(box){
  add('sal','libre',rem);
  src.filter(s=>s.k!=='sal'&&s.k!=='apl').forEach(s=>add(s.k,phase2?'pea':'matelas',s.v));
  const links=Object.entries(L).map(([k,v])=>{const [s,t]=k.split('>');return {s,t,v}});
- const TG=[{k:'dep',n:"Dépenses (Bankin')",col:'--c-dep'},{k:'lp',n:'Loca-Pass',col:'--faint'},{k:'once',n:'Dépense unique',col:'--c-speciaux'},{k:'matelas',n:'Matelas (LEP)',col:'--c-matelas'},{k:'pea',n:'PEA',col:'--c-pea'},...ENV.map(([k,n,col])=>({k,n:n==='Voyages et week-ends'?'Voyages':n==='Trains vers le Sud'?'Trains':n,col})),{k:'libre',n:'Non réparti',col:'--faint'}];
+ const TG=[{k:'dep',n:'Dépenses',col:'--c-dep'},{k:'lp',n:'Loca-Pass',col:'--faint'},{k:'once',n:'Dépense unique',col:'--c-speciaux'},{k:'matelas',n:'Matelas (LEP)',col:'--c-matelas'},{k:'pea',n:'PEA',col:'--c-pea'},...ENV.map(([k,n,col])=>({k,n:n==='Voyages et week-ends'?'Voyages':n==='Trains vers le Sud'?'Trains':n,col})),{k:'libre',n:'Non réparti',col:'--faint'}];
  const sum=(arr,f)=>arr.reduce((a,l)=>a+(f(l)?l.v:0),0);
  const left=src.map(s=>Object.assign({},s,{v:sum(links,l=>l.s===s.k)})).filter(s=>s.v>0.5);
  const right=TG.map(t=>Object.assign({},t,{v:sum(links,l=>l.t===t.k)})).filter(t=>t.v>0.5);
