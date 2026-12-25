@@ -11,10 +11,10 @@ function timeline(c,P,withTasks){
   const li=h('li',{class:(e.ym<now&&(!T.length||allDone))?'past':''},h('span',{class:'bul'},icon(allDone?'tick':k[2])),
    h('div',{class:'m'},h('span',{text:ymLabel(e.ym)}),h('span',{class:'pill',style:'padding:1px 8px;font-size:11px',text:pill})),
    h('div',{class:'x',text:e.txt}),
-   T.length?h('div',{class:'tl-tasks'},checklist('tl',T,now)):null,
-   withTasks&&e.kind==='action'&&e.ym>=now&&!allDone?(()=>{const m=h('small',{class:'hint',style:'display:block;margin-top:4px'});return h('div',{class:'tl-rem'},
-    h('button',{type:'button',class:'btn small',text:'Rappel iPhone / calendrier',onclick:()=>saveEvIcs([e],'rappel-'+e.ym+'.ics',m)}),
-    h('a',{class:'btn small',href:evGcal(e),target:'_blank',rel:'noopener',text:'Google Agenda'}),m)})():null);
+   T.length?(()=>{const D=h('details',{class:'tl-more'},h('summary',{text:T.length>1?'Voir les '+T.length+' actions':'Voir l\'action'}),h('div',{class:'tl-tasks'},T.map(x=>actRow(x,'tl'))));S.tlOpen=S.tlOpen||new Set();const key=e.ym+e.txt;D.open=S.tlOpen.has(key);D.addEventListener('toggle',()=>{if(D.open)S.tlOpen.add(key);else S.tlOpen.delete(key)});return D})():null,
+   withTasks&&e.kind==='action'&&e.ym>=now&&!T.length?(()=>{const m=h('small',{class:'hint',style:'display:block;margin-top:4px'});return h('div',{class:'tl-rem'},
+    h('button',{type:'button',class:'link',text:'Rappel iPhone',onclick:()=>saveEvIcs([e],'rappel-'+e.ym+'.ics',m)}),
+    h('a',{class:'link',href:evGcal(e),target:'_blank',rel:'noopener',text:'Google Agenda'}),m)})():null);
   li.style.setProperty('--kc','var('+(allDone?'--ok':k[1])+')');
   ul.append(li);
  });
@@ -211,53 +211,89 @@ function drawProjection(box,sumEl,bilanEl){
 }
 
 
-/* ---------- Parcours : toutes les actions, par date ou par type ---------- */
-const TRI_KEY='optifi-actions-tri';
-function actionsCard(c){
- if(!S.tri){let v=null;try{v=localStorage.getItem(TRI_KEY)}catch(e){}S.tri=v==='type'?'type':'date'}
- const body=h('div'),M=[['date','Par date'],['type','Par type']];
- const B=M.map(([k,t])=>h('button',{type:'button','aria-pressed':String(S.tri===k),text:t,onclick:()=>{S.tri=k;try{localStorage.setItem(TRI_KEY,k)}catch(e){}B.forEach((b,i)=>b.setAttribute('aria-pressed',String(M[i][0]===k)));draw()}}));
- const draw=()=>{
-  const G=actionGroups(c,S.tri),done=byDue(freeAll().filter(x=>S.free[x.k]).map(x=>Object.assign({store:'free'},x)),c);
-  /* groupes repliables : les deux premiers ouverts, puis comme la personne les laisse */
-  S.grp=S.grp||{};
-  body.replaceChildren(...G.map((g,i)=>{const d=h('details',{class:'act-g'},h('summary',{class:'group-t',text:g.t+' ('+g.items.length+')'}),checklist('act',g.items,ymNow()));
-   d.open=g.t in S.grp?S.grp[g.t]:i<2;d.querySelector('summary').addEventListener('click',()=>{S.grp[g.t]=!d.open});return d}));
-  if(!G.length)body.append(h('p',{class:'muted',text:'Tout est fait.'}));
-  if(done.length){const d=h('details',{class:'why-list'},h('summary',{text:'Déjà fait ('+done.length+')'}),checklist('act',done,ymNow()));d.open=!!S.faitOpen;d.addEventListener('toggle',()=>{S.faitOpen=d.open});body.append(d)}
- };
- draw();
- return cardId('actions-liste','c12',chead('Tes actions',h('div',{class:'seg',role:'group','aria-label':'Trier les actions'},B),'clipboard','--accent'),body);
+/* ---------- Parcours : une ligne par action ---------- */
+/* case à cocher, titre, gain et date ; le détail s'ouvre en touchant le titre */
+const dayTxt=(iso,annee)=>{const [y,m,j]=iso.split('-').map(Number);return (j===1?'1er':j)+' '+MS[m-1]+(annee?' '+y:'')};
+function actRow(it,scope,o){
+ o=o||{};
+ const id='ck-'+scope+'-'+it.store+'-'+it.k,on=isDone(it,ymNow()),t=todayISO(),d=dueOf(it,S.cfg),late=!!d&&!on&&d<t,sub=subOf(it,S.cfg);
+ S.actOpen=S.actOpen||new Set();
+ const cb=h('input',{type:'checkbox',id,checked:on,'aria-label':'Fait : '+it.txt});
+ cb.addEventListener('change',()=>{
+  const vue=x=>!x.closest('details:not([open])'),cases=()=>[...document.querySelectorAll('#etapes .ar-k input')].filter(vue),i=cases().indexOf(cb);
+  setDone(it,ymNow(),cb.checked);renderAll();
+  /* une action cochée peut partir dans « Déjà fait » : le clavier passe alors à la suivante */
+  const n=$(id),L=cases(),f=n&&vue(n)?n:L[Math.min(Math.max(i,0),L.length-1)];if(f)f.focus({preventScroll:true})});
+ const when=d&&!o.noDate?h('span',{class:'ar-d'+(late?' late':''),text:d===t?"aujourd'hui":dayTxt(d,monthsBetween(ymNow(),d.slice(0,7))>10)}):null;
+ const meta=when||it.gain?h('span',{class:'ar-m'},it.gain?h('span',{class:'ar-g',text:it.gain}):null,when):null;
+ const more=sub||(d&&!on&&d>=t),box=more?h('div',{class:'ar-x',id:id+'-x'}):null;
+ const kids=[badge(it.ic,on?'--faint':it.col,'sm'),h('span',{class:'ar-t',text:it.txt}),meta];
+ const b=more?h('button',{type:'button',class:'ar-b','aria-controls':id+'-x'},kids,h('span',{class:'ar-c'},icon('chev'))):h('div',{class:'ar-b'},kids);
+ if(more){
+  const msg=h('small',{class:'hint'});
+  box.append(...[sub?h('p',{text:sub}):null,d&&!on&&d>=t?h('div',{class:'ar-r'},h('button',{type:'button',class:'link',text:'Ajouter un rappel à mon calendrier',onclick:()=>saveEvIcs([{ym:d.slice(0,7),txt:it.txt,kind:'action',day:d}],'rappel-'+d+'.ics',msg)}),msg):null].filter(Boolean));
+  const set=v=>{b.setAttribute('aria-expanded',String(v));box.hidden=!v};
+  set(S.actOpen.has(it.k));
+  b.addEventListener('click',()=>{const v=box.hidden;if(v)S.actOpen.add(it.k);else S.actOpen.delete(it.k);set(v)});
+ }
+ return h('div',{class:'ar'+(on?' done':'')+(late?' late':'')},h('label',{class:'ar-k'},cb),b,box);
+}
+/* un moment du plan (paie, événement) : pas de case, sauf pour ses démarches sans date */
+function evRow(x){
+ const done=calDone(x),e=h('div',{class:'ar ev'+(done?' done':'')},h('div',{class:'ar-b'},badge(done?'tick':x.ic,done?'--ok':x.col,'sm'),h('span',{class:'ar-t',text:x.txt}),x.rec?h('span',{class:'ar-m'},h('span',{class:'ar-d',text:'chaque mois'})):null));
+ return x.tasks&&x.tasks.length?h('div',{class:'ev-g'},e,h('div',{class:'ev-t'},x.tasks.map(k=>actRow(k,'cal')))):e;
 }
 
-/* ---------- Parcours : bascule Frise / Calendrier ---------- */
-const PV_KEY='suivi-parcours-vue';
-function parcoursView(c,P){
- if(!S.pVue){let v=null;try{v=localStorage.getItem(PV_KEY)}catch(e){}S.pVue=v==='frise'?'frise':'cal'}
- const body=h('div'),B=[['cal','Calendrier'],['frise','Frise']].map(([k,t])=>h('button',{type:'button','aria-pressed':String(S.pVue===k),text:t,onclick:()=>set(k)}));
- const set=k=>{S.pVue=k;try{localStorage.setItem(PV_KEY,k)}catch(e){}B.forEach((b,i)=>b.setAttribute('aria-pressed',String(['cal','frise'][i]===k)));draw()};
- const draw=()=>body.replaceChildren(S.pVue==='cal'?calendarView(c,P):timeline(c,P,true));
- draw();
- return {seg:h('div',{class:'seg',role:'group','aria-label':'Affichage du parcours'},B),body};
+/* ---------- Parcours : calendrier, liste ou frise ---------- */
+const TRI_KEY='optifi-actions-tri',PV_KEY='optifi-parcours-vue';
+const lsGet=(k,L)=>{let v=null;try{v=localStorage.getItem(k)}catch(e){}return L.includes(v)?v:L[0]},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+function segOf(M,cur,label,pick,cls){
+ const B=M.map(([k,t,ic])=>h('button',{type:'button','aria-pressed':String(cur===k),onclick:()=>{B.forEach((b,i)=>b.setAttribute('aria-pressed',String(M[i][0]===k)));pick(k)}},ic?icon(ic):null,t));
+ return h('div',{class:'seg '+(cls||''),role:'group','aria-label':label},B);
 }
-/* grille du mois (lun. → dim.), points de couleur par jour, puis la liste du mois ou du jour choisi */
+function parcoursCard(c,P){
+ S.pVue=S.pVue||lsGet(PV_KEY,['cal','liste','frise']);S.tri=S.tri||lsGet(TRI_KEY,['date','type']);
+ const body=h('div',{class:'pv-b'});
+ const tri=segOf([['date','Par date'],['type','Par type']],S.tri,'Trier les actions',k=>{S.tri=k;lsSet(TRI_KEY,k);draw()});
+ const draw=()=>{tri.hidden=S.pVue!=='liste';body.replaceChildren(S.pVue==='liste'?actionsList(c,P):S.pVue==='frise'?timeline(c,P,true):calendarView(c,P))};
+ const vues=segOf([['cal','Calendrier','calendar'],['liste','Liste','clipboard'],['frise','Frise','flag']],S.pVue,'Affichage du parcours',k=>{S.pVue=k;lsSet(PV_KEY,k);draw()},'pv');
+ draw();
+ return cardId('etapes','c12',h('div',{class:'pv-h'},vues,tri),body);
+}
+/* toutes les actions, par date ou par type ; les deux premiers groupes ouverts, puis comme la personne les laisse */
+function actionsList(c,P){
+ const G=actionGroups(c,S.tri),done=byDue(freeAll().filter(x=>S.free[x.k]).map(x=>Object.assign({store:'free'},x)),c),box=h('div',{class:'ag'});
+ S.grp=S.grp||{};
+ const grp=(t,items,open,key)=>{
+  const next=S.tri==='type'&&items.map(x=>dueOf(x,c)).find(Boolean);
+  const d=h('details',{class:'ag-g'+(t==='En retard'?' late':'')},h('summary',null,icon('chev'),h('span',{class:'ag-t',text:t}),h('span',{class:'ag-n',text:items.length}),next?h('span',{class:'ag-w',text:(next<todayISO()?'en retard':'dès le '+dayTxt(next,next.slice(0,4)!==todayISO().slice(0,4)&&monthsBetween(ymNow(),next.slice(0,7))>10))}):null),h('div',null,items.map(x=>actRow(x,'act'))));
+  d.open=key in S.grp?S.grp[key]:open;d.querySelector('summary').addEventListener('click',()=>{S.grp[key]=!d.open});return d};
+ G.forEach((g,i)=>box.append(grp(g.t,g.items,i<2,g.t)));
+ if(!G.length)box.append(h('p',{class:'muted',text:'Tout est fait.'}));
+ if(done.length)box.append(grp('Déjà fait',done,false,'_fait'));
+ const R=remEvents(c,P),msg=h('small',{class:'hint'});
+ if(R.length)box.append(h('div',{class:'pv-f'},h('button',{type:'button',class:'btn small',text:'Ajouter les '+R.length+' rappels à mon calendrier',onclick:()=>saveEvIcs(R,'rappels-parcours.ics',msg)}),msg));
+ return box;
+}
+/* grille du mois (lun. → dim.) avec ce qui tombe chaque jour, et à côté la liste du mois ou du jour choisi */
 const WD=['L','M','M','J','V','S','D'],WDL=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
+const wdOf=iso=>WDL[(new Date(iso+'T00:00:00').getDay()+6)%7];
 function calendarView(c,P){
- const all=calItems(c,P),t=todayISO();
- if(!S.calYm)S.calYm=ymNow();
+ const all=calItems(c,P),t=todayISO(),now=ymNow();
+ if(!S.calYm)S.calYm=now;
  if(S.calDay&&S.calDay.slice(0,7)!==S.calYm)S.calDay=null;
  const ym=S.calYm,items=calMonth(c,P,ym,all),[y,m]=ymParts(ym),nd=daysIn(ym),off=(new Date(y,m-1,1).getDay()+6)%7;
  const wrap=h('div',{class:'cal'});
- const redraw=()=>{const n=calendarView(c,P);wrap.replaceWith(n)};
+ const redraw=()=>wrap.replaceWith(calendarView(c,P));
  const move=k=>{S.calYm=ymAdd(S.calYm,k);S.calDay=null;redraw()};
- const nb=all.filter(x=>x.kind==='due'&&!calDone(x)&&x.date<t).length;
+ const todo=L=>L.filter(x=>x.task&&!calDone(x)).length;
  /* en-tête : mois, flèches, retour à aujourd'hui */
- wrap.append(h('div',{class:'cal-h'},
+ const left=h('div',{class:'cal-l'},h('div',{class:'cal-h'},
   h('button',{type:'button',class:'cal-nav','aria-label':'Mois précédent',onclick:()=>move(-1)},icon('chev')),
-  h('div',{class:'cal-t'},h('b',{text:cap1(ymLabel(ym))}),ym!==ymNow()?h('button',{type:'button',class:'link',text:"Revenir à aujourd'hui",onclick:()=>{S.calYm=ymNow();S.calDay=null;redraw()}}):h('span',{text:nb?nb+' échéance'+(nb>1?'s':'')+' en retard':'Ce mois-ci'})),
+  h('div',{class:'cal-t'},h('b',{text:cap1(ymLabel(ym))}),ym!==now?h('button',{type:'button',class:'link',text:"Revenir à aujourd'hui",onclick:()=>{S.calYm=now;S.calDay=null;redraw()}}):h('span',{text:'Ce mois-ci'})),
   h('button',{type:'button',class:'cal-nav nx','aria-label':'Mois suivant',onclick:()=>move(1)},icon('chev'))));
  /* grille */
- const grid=h('div',{class:'cal-g',role:'grid','aria-label':'Calendrier de '+ymLabel(ym)});
+ const grid=h('div',{class:'cal-g'});
  WD.forEach((d,i)=>grid.append(h('div',{class:'cal-wd','aria-hidden':'true',title:WDL[i],text:d})));
  for(let i=0;i<off;i++)grid.append(h('div',{class:'cal-x'}));
  const byDay={};items.filter(x=>x.exact).forEach(x=>{(byDay[x.date]=byDay[x.date]||[]).push(x)});
@@ -265,48 +301,38 @@ function calendarView(c,P){
   const iso=ym+'-'+String(d).padStart(2,'0'),L=byDay[iso]||[],due=L.filter(x=>x.kind==='due'),open=due.filter(x=>!calDone(x));
   const cls=['cal-d'];if(iso===t)cls.push('today');if(iso===S.calDay)cls.push('sel');if(iso<t)cls.push('past');
   if(open.length)cls.push(iso<t?'late':'due');else if(due.length)cls.push('done');
-  const lab=d+' '+MONTHS[m-1]+(L.length?' : '+L.length+' élément'+(L.length>1?'s':''):'')+(open.length?', dont '+open.length+' échéance'+(open.length>1?'s':'')+(iso<t?' en retard':''):'');
-  const b=h('button',{type:'button',class:cls.join(' '),'aria-label':lab,'aria-pressed':String(iso===S.calDay),onclick:()=>{S.calDay=S.calDay===iso?null:iso;redraw()}},
+  const lab=d+' '+MONTHS[m-1]+(L.length?' : '+L.length+' élément'+(L.length>1?'s':''):'')+(open.length?', dont '+open.length+' action'+(open.length>1?'s':'')+' à faire'+(iso<t?', en retard':''):'');
+  grid.append(h('button',{type:'button',class:cls.join(' '),'aria-label':lab,'aria-pressed':String(iso===S.calDay),onclick:()=>{S.calDay=S.calDay===iso?null:iso;redraw()}},
    h('span',{class:'n',text:d}),
-   L.length?h('span',{class:'dots'},L.slice(0,3).map(x=>{const s=h('i');s.style.background='var('+(calDone(x)?'--faint':x.col)+')';return s})):null);
-  grid.append(b);
+   L.length?h('span',{class:'dots'},L.slice(0,L.length>3?2:3).map(x=>{const s=h('i',null,icon(calDone(x)?'tick':x.ic));s.style.setProperty('--kc','var('+(calDone(x)?'--faint':x.kind==='due'&&iso<t?'--bad':x.col)+')');return s}),L.length>3?h('em',{text:'+'+(L.length-2)}):null):null));
  }
  /* glisser à gauche ou à droite pour changer de mois (mobile) */
  let x0=null,y0=null;
  grid.addEventListener('touchstart',e=>{const p=e.touches[0];x0=p.clientX;y0=p.clientY},{passive:true});
  grid.addEventListener('touchend',e=>{if(x0==null)return;const p=e.changedTouches[0],dx=p.clientX-x0,dy=p.clientY-y0;x0=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)move(dx<0?1:-1)},{passive:true});
- wrap.append(grid);
- wrap.append(h('div',{class:'cal-leg','aria-hidden':'true'},
-  h('span',null,h('i',{class:'sq due'}),'Échéance'),h('span',null,h('i',{class:'sq late'}),'En retard'),h('span',null,h('i',{class:'dt',style:'background:var(--c-pea)'}),'Argent'),h('span',null,h('i',{class:'dt',style:'background:var(--c-matelas)'}),'Rappel')));
- /* liste du mois ou du jour */
- const sel=S.calDay,list=sel?items.filter(x=>x.exact&&x.date===sel):items;
- const dl=sel?(()=>{const dd=new Date(sel+'T00:00:00');return cap1(WDL[(dd.getDay()+6)%7])+' '+(dd.getDate()===1?'1er':dd.getDate())+' '+MONTHS[m-1]})():'En '+ymLabel(ym);
- const head=h('div',{class:'cal-lh'},h('b',{text:dl}),sel?h('button',{type:'button',class:'link',text:'Tout le mois',onclick:()=>{S.calDay=null;redraw()}}):null);
- const ul=h('div',{class:'cal-l'});
- if(!list.length)ul.append(h('p',{class:'muted',style:'padding:10px 0;font-size:14px',text:sel?'Rien de prévu ce jour-là.':'Rien de prévu ce mois-ci.'}));
- const mo=list.filter(x=>!x.exact),dy=list.filter(x=>x.exact);
- if(mo.length&&!sel)ul.append(h('div',{class:'group-t',text:'Dans le mois'}));
- mo.forEach(x=>ul.append(calRow(x,t)));
- if(dy.length&&mo.length&&!sel)ul.append(h('div',{class:'group-t',text:'Jour par jour'}));
- dy.forEach(x=>ul.append(calRow(x,t)));
- /* rappels du mois vers l'iPhone */
- const R=items.filter(x=>!x.rec&&!calDone(x)&&x.kind!=='info'&&(x.exact?x.date>=t:x.date.slice(0,7)>=ymNow())).map(x=>({ym:x.date.slice(0,7),txt:x.txt,kind:'action',day:x.exact?x.date:null}));
- const msg=h('small',{class:'hint',style:'display:block;margin-top:6px'});
- wrap.append(head,ul,R.length?h('div',{style:'margin-top:12px'},h('button',{type:'button',class:'btn small',text:'Ajouter les '+R.length+' rappel'+(R.length>1?'s':'')+' de '+MONTHS[m-1]+' à mon calendrier',onclick:()=>saveEvIcs(R,'rappels-'+ym+'.ics',msg)}),msg):null);
+ left.append(grid);
+ /* à côté : le jour choisi, ou le mois jour par jour */
+ const sel=S.calDay,row=x=>x.task?actRow(x.task,'cal',{noDate:true}):evRow(x),right=h('div',{class:'cal-a'});
+ const days=L=>{const D=[];L.forEach(x=>{const g=D[D.length-1];if(g&&g[0]===x.date)g[1].push(x);else D.push([x.date,[x]])});
+  return D.map(([d,X])=>h('div',{class:'ad'+(X.some(x=>x.kind==='due'&&!calDone(x)&&d<t)?' late':d===t?' now':'')},h('div',{class:'ad-d'},h('b',{text:Number(d.slice(8))}),h('span',{text:wdOf(d).slice(0,3)+'.'})),h('div',{class:'ad-l'},X.map(row))))};
+ if(sel){
+  const L=items.filter(x=>x.exact&&x.date===sel),j=Number(sel.slice(8));
+  right.append(h('div',{class:'cal-lh'},h('b',{text:cap1(wdOf(sel))+' '+(j===1?'1er':j)+' '+MONTHS[m-1]}),h('button',{type:'button',class:'link',text:'Voir tout le mois',onclick:()=>{S.calDay=null;redraw()}})),
+   ...(L.length?L.map(row):[h('p',{class:'muted cal-0',text:'Rien de prévu ce jour-là.'})]));
+ }else{
+  const old=ym===now?all.filter(x=>x.kind==='due'&&!calDone(x)&&x.date.slice(0,7)<ym):[];
+  const gone=x=>ym===now&&x.date<t&&!(x.kind==='due'&&!calDone(x)),dy=items.filter(x=>x.exact),past=dy.filter(gone),next=dy.filter(x=>!gone(x)),mo=items.filter(x=>!x.exact),n=todo(items)+old.length;
+  right.append(h('div',{class:'cal-lh'},h('b',{text:(n?n+' action'+(n>1?'s':''):'Aucune action')+' à faire'+(old.length?'':' en '+MONTHS[m-1])})));
+  if(old.length)right.append(h('div',{class:'ag-late'},h('h4',{text:'En retard'}),old.map(x=>actRow(x.task,'cal'))));
+  right.append(...days(next));
+  if(mo.length)right.append(h('h4',{text:'Dans le mois, sans jour précis'}),...mo.map(evRow));
+  if(past.length){const d=h('details',{class:'cal-past'},h('summary',{text:'Déjà passé ('+past.length+')'}),...days(past));d.open=!!S.passeOpen;d.addEventListener('toggle',()=>{S.passeOpen=d.open});right.append(d)}
+  if(!items.length&&!old.length)right.append(h('p',{class:'muted cal-0',text:'Rien de prévu ce mois-ci.'}));
+  /* rappels du mois vers l'iPhone */
+  const R=items.filter(x=>!x.rec&&!calDone(x)&&x.kind!=='info'&&(x.exact?x.date>=t:x.date.slice(0,7)>=now)).map(x=>({ym:x.date.slice(0,7),txt:x.txt,kind:'action',day:x.exact?x.date:null}));
+  const msg=h('small',{class:'hint'});
+  if(R.length)right.append(h('div',{class:'pv-f'},h('button',{type:'button',class:'btn small',text:R.length>1?'Ajouter ces '+R.length+' rappels à mon calendrier':'Ajouter ce rappel à mon calendrier',onclick:()=>saveEvIcs(R,'rappels-'+ym+'.ics',msg)}),msg));
+ }
+ wrap.append(left,right);
  return wrap;
-}
-function calRow(x,t){
- const done=calDone(x),late=x.kind==='due'&&!done&&x.date<t,dd=Number(x.date.slice(8));
- const wd=x.exact?WDL[(new Date(x.date+'T00:00:00').getDay()+6)%7].slice(0,3)+'.':'';
- const tag=x.kind==='due'?(done?h('span',{class:'tag',text:'Fait'}):h('span',{class:'tag due'+(late?' late':''),text:late?'En retard':'Échéance'})):x.rec?h('span',{class:'tag rec',text:'Chaque mois'}):null;
- let lead;
- if(x.task){const id='ck-cal-'+x.task.k;const cb=h('input',{type:'checkbox',id,checked:done,'aria-label':'Fait : '+x.txt});
-  cb.addEventListener('change',()=>{setDone(x.task,ymNow(),cb.checked);renderAll();const n=$(id);if(n)n.focus({preventScroll:true})});lead=cb}
- else lead=badge(done?'tick':x.ic,done?'--ok':x.col,'sm');
- const row=h(x.task?'label':'div',{class:'cal-r'+(done?' done':'')+(late?' late':''),for:x.task?'ck-cal-'+x.task.k:null},
-  h('div',{class:'cal-dt'},x.exact?[h('b',{text:dd}),h('span',{text:wd})]:h('span',{text:'mois'})),
-  h('div',{class:'cal-c'},h('div',{class:'cal-tx'},lead,h('span',{class:'tt',text:x.txt})),tag?h('div',{class:'tags'},tag):null,
-   x.tasks&&x.tasks.length?h('div',{class:'tl-tasks'},checklist('cal',x.tasks,ymNow())):null));
- row.style.setProperty('--kc','var('+(done?'--ok':late?'--bad':x.col)+')');
- return row;
 }

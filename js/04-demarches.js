@@ -9,7 +9,6 @@ const FREE=[
  {k:'virements',type:'epargne',due:c=>c.debutPlan+'-'+daysIn(c.debutPlan),ic:'repeat',col:'--accent',g:'now',txt:"Programmer les virements automatiques le jour de la paie",get sub(){return "Depuis ton compte chez "+perso('banque')+" vers le LEP et le Livret A, et un virement vers "+perso('courtier')+"."}},
  {k:'navigo',type:'transport',ic:'train',col:'--c-voyages',g:'now',txt:"Faire rembourser la moitié du Navigo ou du Vélib'",sub:"L'employeur doit prendre en charge 50 % de l'abonnement. Demande aux RH. Les vélos et trottinettes en libre-service privés ne sont en général pas remboursés, Vélib' l'est : compare.",gain:"50 % de l'abonnement"},
  {k:'prime',type:'aides',due:c=>c.debutPlan+'-'+daysIn(c.debutPlan),ic:'euro',col:'--c-prime',g:'now',txt:"Simuler puis demander la prime d'activité sur caf.fr",get gain(){return S.cfg.prime>0?"environ "+money0(S.cfg.prime)+" par mois":"selon le simulateur"}},
- {k:'rh',type:'travail',ic:'users',col:'--c-pea',g:'now',txt:"Demander aux RH s'il existe un abondement sur le PEE",sub:"Et le règlement du PEE. S'il y en a un, on l'ajoute au plan."},
  {k:'mutuelle',type:'abos',ic:'heart',col:'--c-speciaux',g:'now',txt:"Vérifier que tu ne paies pas deux mutuelles",get sub(){return "Celle de "+perso('employeur')+" couvre peut-être déjà ce que tu paies ailleurs."}},
  {k:'impots',type:'impots',due:c=>impotsAn(c)+'-05-31',ic:'clipboard',col:'--c-matelas',g:'later',get txt(){return "Faire ta déclaration de revenus "+(impotsAn(S.cfg)-1)+" seul, sur impots.gouv.fr"},sub:"Sans être rattaché au foyer de tes parents : c'est ton propre avis d'imposition qui te garde le droit au LEP."},
  {k:'matelas_cdi',type:'epargne',due:c=>{const m=ymAdd(c.finAlt,-6);return m+'-'+daysIn(m)},ic:'shield',col:'--c-matelas',g:'later',txt:"Remonter le matelas à 4 ou 5 mois si le CDI n'est pas signé",sub:"6 mois avant la fin de l'alternance : change « mois de matelas » dans Réglages."},
@@ -48,7 +47,6 @@ const INFO=[
  {k:'i_livret',ic:'wallet',col:'--c-voyages',txt:'Ton solde du Livret A après Noël',sub:'À saisir début janvier dans « Mes soldes » : le LEP recevra ce solde, sauf l\'argent de tes projets.'},
  {k:'i_docs',ic:'mail',col:'--c-speciaux',txt:'Documents à envoyer au conseiller',sub:'Les opérations de ton compte ce mois-ci, tes deux derniers bulletins de paie et le solde de tous tes comptes : c\'est ce qu\'il faut pour refaire le budget.'},
  {k:'i_logement',ic:'home',col:'--c-pea',txt:'Le nouveau logement',sub:'Loyer, charges, dépôt exact, vide ou meublé, et la nouvelle APL.'},
- {k:'i_rh',ic:'users',col:'--c-pea',txt:"La réponse des RH sur l'abondement",sub:'Et le règlement du PEE.'},
  {k:'i_projets',ic:'flag',col:'--c-trains',txt:'Tes projets chiffrés',sub:'Voyages prévus (budget et date), apport visé pour la maison : j\'en ferai des objectifs datés.'}
 ].map(x=>Object.assign({store:'free'},x));
 const subOf=(it,c)=>typeof it.sub==='function'?it.sub(c):it.sub;
