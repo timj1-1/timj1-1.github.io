@@ -38,6 +38,10 @@ const DEF={
  enfant2On:false,enfant2Date:'2035-06',
  mariageOn:false,mariageDate:'2030-06',mariageCout:20000,mariagePart:50,
  locOn:false,locDate:'2035-01',locPrix:120000,locApport:10,locNotaire:7.5,locTaux:3.9,locDuree:20,locAssur:0.3,locLoyer:600,locCharges:30,
+ /* titres-restaurant par mois (pour info : réservés à la nourriture, hors budget et épargne) */
+ titres:0,
+ /* dépenses uniques prises sur l'épargne d'un mois : {ym,montant,nom} */
+ ponctuel:[],
  /* infos personnelles (employeur, banque, ville...) : jamais dans le code, seulement dans les données de l'utilisateur */
  perso:{}
 };
@@ -49,9 +53,11 @@ const saveUI=()=>{try{localStorage.setItem(UI_KEY,JSON.stringify({infl:S.infl,lt
 const PERSO_DEF={employeur:'ton employeur',aideDe:'ta famille',banque:'ta banque',courtier:'ton courtier',ville:'',participation:'',conseiller:''};
 const perso=k=>{const p=(typeof S!=='undefined'&&S.cfg&&S.cfg.perso)||{};return typeof p[k]==='string'&&p[k]?p[k]:PERSO_DEF[k]};
 /* types d'actions du parcours, dans l'ordre d'affichage */
-const TYPES={docs:'Documents à envoyer',banque:'Nouvelle banque',abos:'Abonnements',aides:'Aides',epargne:'Épargne',transport:'Transport',logement:'Logement',impots:'Impôts',travail:'Travail et carrière',projets:'Projets de vie',autre:'Autres'};
+const TYPES={docs:'Documents à envoyer',banque:'Nouvelle banque',abos:'Abonnements',aides:'Aides',epargne:'Épargne',transport:'Transport',sante:'Santé',logement:'Logement',impots:'Impôts',travail:'Travail et carrière',projets:'Projets de vie',autre:'Autres'};
 /* démarches et événements personnels, dans les données (perso.demarches, perso.events) */
 const persoDem=()=>{const d=S.cfg&&S.cfg.perso&&S.cfg.perso.demarches;return Array.isArray(d)?d:[]};
+/* démarches et infos génériques retirées par la personne */
+const masque=k=>{const m=S.cfg&&S.cfg.perso&&S.cfg.perso.masquer;return Array.isArray(m)&&m.includes(k)};
 const persoEv=()=>{const d=S.cfg&&S.cfg.perso&&S.cfg.perso.events;return Array.isArray(d)?d:[]};
 const given=()=>{const g=S.cfg&&S.cfg.perso&&S.cfg.perso.given;return Array.isArray(g)?g:[]};
 const S={horizon:24,cfg:clone(DEF),bal:[],todo:{},free:{},view:'accueil',extra:0,showR:true,infl:true,phase2:false,ltM:null,ltY:10,draws:{}};
@@ -76,6 +82,8 @@ function mergeCfg(raw){
  ['primeOn','locapass','sideOn','enfantOn','enfantAides','maisonOn','salOn','maisonSeul','loyerOn','voitureOn','chomOn','enfant2On','mariageOn','locOn','maisonPee'].forEach(k=>{if(typeof raw[k]==='boolean')c[k]=raw[k]});
  ['sideDebut','enfantDate','maisonDate','salDate','loyerDate','voitureDate','chomDate','enfant2Date','mariageDate','locDate'].forEach(k=>{if(validYm(raw[k]))c[k]=raw[k]});
  [['sideAmt',1e5],['salMontant',1e6],['salPart',100],['enfantPart',100],['enfantNaissance',2100],['maisonPrix',5e6],['maisonPart',100],['maisonApport',100],['maisonNotaire',20],['maisonGarantie',10],['maisonTaux',15],['maisonDuree',30],['maisonAssur',3],['maisonTaxe',1e5],['maisonEntretien',10],['lepTaux',10],['loyerHausse',1e5],['voiturePrix',1e6],['voitureMois',1e5],['chomMois',24],['chomTaux',100],['mariageCout',1e6],['mariagePart',100],['locPrix',5e6],['locApport',100],['locNotaire',20],['locTaux',15],['locDuree',30],['locAssur',3],['locLoyer',1e5],['locCharges',100],['peeSolde',1e7],['peeAn',1e6]].forEach(([k,mx])=>{if(num(raw[k],mx))c[k]=raw[k]});
+ if(num(raw.titres,1e4))c.titres=raw.titres;
+ if(Array.isArray(raw.ponctuel))c.ponctuel=raw.ponctuel.filter(x=>x&&validYm(x.ym)&&num(x.montant,1e6)).slice(0,20).map(x=>({ym:x.ym,montant:x.montant,nom:typeof x.nom==='string'?x.nom.slice(0,40):'Dépense unique'}));
  if(Array.isArray(raw.depMT))c.depMT=raw.depMT.filter(x=>x&&typeof x==='object'&&validYm(x.mois)).slice(0,40).map(x=>({nom:typeof x.nom==='string'?x.nom.slice(0,40):'Dépense',montant:num(x.montant,1e6)?x.montant:0,mois:x.mois,env:ENV_KEYS.includes(x.env)?x.env:'voyages',freq:[0,12,24].includes(x.freq)?x.freq:x.annuel===true?12:0}));
  if(Array.isArray(raw.revenus))c.revenus=raw.revenus.filter(x=>x&&typeof x==='object').slice(0,12).map(x=>({nom:typeof x.nom==='string'?x.nom.slice(0,40):'Revenu',montant:num(x.montant,1e5)?x.montant:0,debut:validYm(x.debut)?x.debut:'2027-01',fin:validYm(x.fin)?x.fin:''}));
  if(Array.isArray(raw.sources))c.sources=raw.sources.filter(x=>x&&typeof x==='object').slice(0,12).map(x=>({nom:typeof x.nom==='string'?x.nom.slice(0,40):'Revenu',montant:num(x.montant,1e5)?x.montant:0,debut:validYm(x.debut)?x.debut:'2027-03',fin:validYm(x.fin)?x.fin:''}));
@@ -97,6 +105,7 @@ function mergeCfg(raw){
   if(Array.isArray(raw.perso.events))p.events=raw.perso.events.filter(x=>x&&validYm(x.ym)&&typeof x.txt==='string'&&['alert','action','money','goal','info'].includes(x.kind)).slice(0,80).map(x=>{
    const o={ym:x.ym,txt:x.txt.slice(0,300),kind:x.kind};
    if(Array.isArray(x.tasks))o.tasks=x.tasks.filter(t=>typeof t==='string').slice(0,12).map(t=>t.slice(0,30));if(day(x.day))o.day=x.day;if(str(x.s,40))o.s=x.s.slice(0,40);if(str(x.ic,20))o.ic=x.ic.slice(0,20);return o});
+  if(Array.isArray(raw.perso.masquer))p.masquer=raw.perso.masquer.filter(k=>typeof k==='string').slice(0,40).map(k=>k.slice(0,30));
   c.perso=p}
  syncCible(c);
  return c;

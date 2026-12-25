@@ -69,7 +69,7 @@ const SUMS={
  depmt:c=>{const l=c.depMT||[];if(!l.length)return 'Aucune dépense prévue pour l\'instant';const r0=refYm();let t=0;for(let k=0;k<12;k++)t+=depMTAt(c,ymAdd(r0,k));return l.length+' dépense'+(l.length>1?'s':'')+' prévue'+(l.length>1?'s':'')+', '+money0(t)+' sur les 12 prochains mois'},
  cote:c=>(c.sources||[]).length?(c.sources.length+' source'+(c.sources.length>1?'s':'')+' : +'+money0(sideTotal(c))+' par mois'+(c.sideOn?'':' (scénario désactivé)')):'Aucune pour l\'instant',
  rappels:c=>'Chaque mois le '+c.jourRappel+', à 9 h',
- infos:c=>{const n=INFO.filter(x=>!isDone(x)).length;return n?n+' info'+(n>1?'s':'')+' à me donner':'Tout est fourni'},
+ infos:c=>{const n=infoAll().filter(x=>!isDone(x)).length;return n?n+' info'+(n>1?'s':'')+' à me donner':'Tout est fourni'},
  hypo:c=>'PEA : '+pct1(c.rendement)+' % après inflation, '+pct1(nominalOf(c))+' % avant'
 };
 function refreshSums(){
@@ -93,6 +93,7 @@ function equation(){
  const x=[];
  if(c.primeOn&&c.prime>0&&ry<c.primeDebut)x.push(h('span',{class:'pill acc'},'+ '+money0(c.prime)+' de prime dès '+ymLabel(c.primeDebut)));
  if(fl.libre>0.5)x.push(h('span',{class:'pill warn'},money0(fl.libre)+' pas encore répartis'));
+ if(c.titres>0)x.push(h('span',{class:'pill'},'+ '+money0(c.titres)+' de titres-restaurant'));
  const src='Salaire + APL'+(ry<=c.mereFin&&c.mere>0?' + '+perso('aideDe'):'')+(c.primeOn&&ry>=c.primeDebut?' + prime':'');
  return h('div',{class:'card c12',id:'reg-eq'},
   chead('Ton mois en un coup d\'œil',null,'euro','--accent'),
@@ -102,7 +103,7 @@ function equation(){
    op('minus'),
    h('div',{class:'eqb'},badge('cart','--c-speciaux'),h('div',null,h('span',{text:"Dépenses (Bankin')"}),h('b',{text:money0(dep)}))),
    op('equal'),
-   h('div',{class:'eqb eqres'},badge('repeat'),h('div',null,h('span',{text:'À virer chaque mois'}),h('b',{text:money0(fl.epargne)})))
+   h('div',{class:'eqb eqres'},badge('repeat'),h('div',null,h('span',{text:onceAt(c,ry)>0.5?'À virer en '+ymLabel(ry):'À virer chaque mois'}),h('b',{text:money0(fl.epargne)})))
   ),
   x.length?h('div',{class:'eqx'},x):null
  );
@@ -119,6 +120,7 @@ function renderReglages(){
    numField('APL',()=>c.apl,v=>{c.apl=v},null,'home','--c-sal'),
    numField('Aide de '+perso('aideDe'),()=>c.mere,v=>{c.mere=v},null,'user','--c-mere'),
    numField("Prime d'activité",()=>c.prime,v=>{c.prime=v},null,'sparkle','--c-prime'),
+   numField('Titres-restaurant (hors budget)',()=>c.titres,v=>{c.titres=v},null,'utensils','--c-speciaux'),
    monthField("Dernier mois de l'aide de "+perso('aideDe'),()=>c.mereFin,v=>{c.mereFin=v}),
    monthField("Premier mois de la prime d'activité",()=>c.primeDebut,v=>{c.primeDebut=v})
   ),
@@ -334,7 +336,7 @@ function backupBox(){
   const b=await readBackup(f);
   if(!b){msg.textContent="Ce fichier n'est pas une sauvegarde de l'app.";return}
   if(b.ajout){const nd=Array.isArray(b.ajout.demarches)?b.ajout.demarches.length:0,ne=Array.isArray(b.ajout.events)?b.ajout.events.length:0,rm=b.ajout.retirer,pb=b.ajout.perso&&b.ajout.perso.banque;
-   msg.textContent="Fichier d'ajout : "+nd+' démarche'+(nd>1?'s':'')+(ne?' et '+ne+' événement'+(ne>1?'s':''):'')+". "+(rm?"Les démarches qui n'ont plus cours sont retirées"+(pb?' et ta banque devient '+pb:'')+". Tes montants, tes soldes et tes cases cochées ne changent pas.":"Ils s'ajoutent à tes données sans rien effacer ; une démarche qui existe déjà est mise à jour.");
+   msg.textContent="Fichier d'ajout : "+nd+' démarche'+(nd>1?'s':'')+(ne?' et '+ne+' événement'+(ne>1?'s':''):'')+". "+(rm?"Les démarches qui n'ont plus cours sont retirées"+(pb?' et ta banque devient '+pb:'')+". "+(b.ajout.cfg?'Ton budget prend les nouveaux montants. Tes soldes':'Tes montants, tes soldes')+" et tes cases cochées ne changent pas.":"Ils s'ajoutent à tes données sans rien effacer ; une démarche qui existe déjà est mise à jour.");
    confirmZone.append(h('div',{class:'rem-btns',style:'margin-top:8px'},
     h('button',{type:'button',class:'btn primary small',text:'Ajouter à mon parcours',onclick:()=>{const r=applyAjout(b.ajout);renderAll();show('reglages');const m=$('bk-msg');if(m)m.textContent=r.dem+' démarche'+(r.dem>1?'s':'')+' ajoutée'+(r.dem>1?'s':'')+(r.ret?', '+r.ret+' retirée'+(r.ret>1?'s':''):'')+' : retrouve-les dans Parcours.'}}),
     h('button',{type:'button',class:'btn small',text:'Annuler',onclick:()=>{confirmZone.replaceChildren();msg.textContent=''}})));

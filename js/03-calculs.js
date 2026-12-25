@@ -64,6 +64,8 @@ function netDelta(c,s1,s0){
 const salMaison=c=>c.salOn&&c.maisonDate>=c.salDate?c.salMontant:salaryAt(c,c.maisonDate);
 function salDelta(c,ym){if(!c.salOn||ym<c.salDate)return 0;const d=ym>c.finAlt?netDelta(c,c.salMontant,c.salaireApres):c.salMontant-salaryAt(c,ym);return d>=0?d*c.salPart/100:d}
 const extraIn=(c,ym)=>revPerso(c,ym)+side(c,ym)+salDelta(c,ym)+mereAt(c,ym)+primeAt(c,ym)+(ym>c.finAlt?bonusApres(c):0);
+/* dépenses uniques du mois, prises sur ce qui devait partir vers le matelas */
+const onceAt=(c,ym)=>(c.ponctuel||[]).reduce((a,x)=>a+(x.ym===ym?x.montant:0),0);
 const lpCostAt=(c,ym)=>{if(!c.locapass)return 0;const k=monthsBetween(c.demenagement,ym);return k>=3&&k<28?Math.min(c.depot,1200)/25:0};
 const refYm=()=>{const n=ymNow();return n<S.cfg.debutPlan?S.cfg.debutPlan:n};
 
@@ -192,14 +194,14 @@ function project(c,o){
   const ym=ymAdd(st.ym,i),cible=cibleAt(c,ym);
   const int=m>0?m*rl:0;intCum+=int;
   const inflow=c.pots.matelas+extra+extraIn(c,ym)+int;
-  let cost=0;
+  const once=onceAt(c,ym);let cost=once;
   if(ym===c.demenagement)cost+=avance;
   if(lp>0){const k=monthsBetween(c.demenagement,ym);if(k>=3&&k<28)cost+=rep}
   const scen=enfantsMois(c,ym)+enfantsPonctuel(c,ym)+maisonDelta(c,ym)+loyerMois(c,ym)+voitureMois(c,ym)+voiturePonctuel(c,ym)+chomPerte(c,ym)+locMois(c,ym);
   cost+=scen;
   const net=inflow-cost,m0=m,p0=p;let pe=c.pots.pea;
   /* déficit structurel : ce qui manque chaque mois, hors dépenses ponctuelles (dépôt, naissance) */
-  const oneOff=(ym===c.demenagement?avance:0)+enfantsPonctuel(c,ym)+voiturePonctuel(c,ym)+chomPerte(c,ym),short=Math.max(0,-(net+oneOff+c.pots.pea));
+  const oneOff=once+(ym===c.demenagement?avance:0)+enfantsPonctuel(c,ym)+voiturePonctuel(c,ym)+chomPerte(c,ym),short=Math.max(0,-(net+oneOff+c.pots.pea));
   /* si l'objectif baisse (dépenses en baisse), le surplus du matelas part au PEA */
   if(m>cible+0.005){pe+=m-cible;m=cible}
   if(short>0.5&&deficit===null)deficit={ym,v:short};
@@ -372,10 +374,10 @@ function isFull(c,ym,F){
 const afterFull=P=>{if(P.reachIdx>=0&&P.reachIdx+1<P.rows.length)return P.rows[P.reachIdx+1].toPea;const c=S.cfg;return c.pots.pea+c.pots.matelas+c.mere+(c.primeOn?c.prime:0)};
 function monthFlows(c,ym,full){
  c=baseCfg(c);
- const lpc=lpCostAt(c,ym),dep=depTotal(c)+lpc,xin=extraIn(c,ym),libre=capacity(c)-allocated(c);
+ const lpc=lpCostAt(c,ym)+onceAt(c,ym),dep=depTotal(c)+lpc,xin=extraIn(c,ym),libre=capacity(c)-allocated(c);
  const toM=full?0:c.pots.matelas+xin-lpc,toP=c.pots.pea+(full?c.pots.matelas+xin-lpc:0);
  const items=[
-  {k:'dep',n:lpc>0.5?"Dépenses et Loca-Pass":"Dépenses (Bankin')",v:dep,col:'--c-dep'},
+  {k:'dep',n:onceAt(c,ym)>0.5?'Dépenses du mois':lpc>0.5?"Dépenses et Loca-Pass":"Dépenses (Bankin')",v:dep,col:'--c-dep'},
   {k:'matelas',n:'Matelas',v:toM,col:'--c-matelas'},
   {k:'pea',n:'PEA',v:toP,col:'--c-pea'},
   ...ENV.map(([k,n,col])=>({k,n,v:c.pots[k],col}))

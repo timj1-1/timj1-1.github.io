@@ -23,10 +23,11 @@ const FREE=[
 const impotsAn=c=>Number(c.debutPlan.slice(0,4));
 /* démarches propres à l'utilisateur (dans ses données) : remplacent une démarche du même nom, sinon s'ajoutent */
 function freeAll(){
- const P=persoDem();if(!P.length)return FREE;
+ const P=persoDem();const G=FREE.filter(f=>!masque(f.k)&&!P.some(x=>x.pre&&x.k===f.k));if(!P.length)return G;
  const keys=new Set(P.map(x=>x.k));
- return P.filter(x=>x.pre).concat(FREE.map(f=>keys.has(f.k)?P.find(x=>x.k===f.k):f),P.filter(x=>!x.pre&&!FREE.some(f=>f.k===x.k)));
+ return P.filter(x=>x.pre).concat(G.map(f=>keys.has(f.k)?P.find(x=>x.k===f.k):f),P.filter(x=>!x.pre&&!G.some(f=>f.k===x.k)));
 }
+const infoAll=()=>INFO.filter(x=>!masque(x.k));
 /* type d'une démarche : le sien, sinon celui de la démarche générique de même clé, sinon d'après son groupe */
 const typeOf=x=>TYPES[x.type]?x.type:(FREE.find(f=>f.k===x.k)||{}).type||({banque:'banque',docs:'docs'})[x.g]||'autre';
 /* ordre chronologique, les démarches sans date à la fin */
@@ -55,7 +56,7 @@ const subOf=(it,c)=>typeof it.sub==='function'?it.sub(c):it.sub;
 function monthTasks(ym){
  const c=S.cfg;
  if(ym<c.debutPlan){
-  return {pre:true,items:byDue(persoDem().filter(x=>x.pre).map(x=>x.k).concat(['lep','pea','transfert','virements','cartejeune','prime']).map(k=>Object.assign({store:'free'},freeItem(k))),c)};
+  return {pre:true,items:byDue(persoDem().filter(x=>x.pre).map(x=>x.k).concat(['lep','pea','transfert','virements','cartejeune','prime']).map(freeItem).filter(Boolean).map(f=>Object.assign({store:'free'},f)),c)};
  }
  const F=forecast(c),full=isFull(c,ym,F),dest=full?'le PEA':'le LEP',t=[];
  const tot=allocated(c);
@@ -89,7 +90,8 @@ function events(c,P){
  if(perso('participation'))add(perso('participation'),"Participation de "+perso('employeur')+" : tu as 15 jours pour choisir après l'annonce du montant. Conseil : tout placer sur le PEE (sans impôt sur le revenu, débloquable pour acheter ta résidence principale). Sans réponse, la moitié part sur le PER collectif",'action',{s:'Participation',ic:'coins'});
  add(ymAdd(c.demenagement,-2),'Demander la garantie Visale (Action Logement, gratuite) avant de chercher le logement','action',{tasks:['visale']});
  add(ymAdd(c.demenagement,-1),'Donner le préavis du logement actuel (mi-mois)','action',{tasks:['preavis']});
- if(c.primeOn){add(c.debutPlan,"Prime d'activité : refaire le simulateur sur caf.fr et faire la demande dès qu'un montant s'affiche. Elle n'est versée qu'à partir du mois de la demande",'action',{tasks:['prime']});
+ /* une démarche « prime » personnelle porte sa propre date : pas de rappels génériques en plus */
+ if(c.primeOn&&!persoDem().some(x=>x.k==='prime')){add(c.debutPlan,"Prime d'activité : refaire le simulateur sur caf.fr et faire la demande dès qu'un montant s'affiche. Elle n'est versée qu'à partir du mois de la demande",'action',{tasks:['prime']});
   add(ymAdd(c.debutPlan,1),"Prime d'activité : relance, si la demande n'est pas encore faite, fais-la ce mois-ci pour ne pas perdre un mois de plus",'action',{tasks:['prime']})}
  add(c.demenagement,'Déménagement : dépôt de '+money(c.depot)+(P.lp>0?', Avance Loca-Pass de '+money(P.lp)+', '+money(P.avance)+' pris sur le matelas':'')+'. Déclarer l\'adresse à la CAF','action',{tasks:['locapass','caf'],s:'Déménagement',ic:'truck'});
  if(c.primeOn)add(c.primeDebut,"Prime d'activité attendue : +"+money(c.prime)+' par mois vers le matelas','money',{s:"Prime d'activité",ic:'euro'});

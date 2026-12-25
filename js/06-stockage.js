@@ -224,7 +224,9 @@ function renderAccount(){
 /* Fichier d'ajout {app:'suivi-budget',ajout:{demarches,events,retirer,perso}} : ajoute des démarches et des événements personnels
    (une démarche de même clé est remplacée), sans toucher au reste des données. Validé comme le reste par mergeCfg.
    Facultatif : retirer:{demarches:[clés],events:[morceaux de texte]} enlève ce qui n'a plus cours, perso:{banque:…} met à jour un champ du profil,
-   types:{clé:type} range par type des démarches déjà présentes. */
+   types:{clé:type} range par type des démarches déjà présentes,
+   cfg:{salaire,cats,pots,…} change le budget (AJOUT_CFG), enveloppes:{total,defaut} ne remplace la répartition que si son total est différent. */
+const AJOUT_CFG=['salaire','apl','mere','prime','primeDebut','primeOn','titres','ponctuel'];
 function applyAjout(a){
  const cur=S.cfg.perso||{},chk=mergeCfg({perso:Object.assign({},a.perso,{demarches:Array.isArray(a.demarches)?a.demarches:[],events:Array.isArray(a.events)?a.events:[]})}).perso;
  const rm=a.retirer||{},lst=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'&&x):[],rk=lst(rm.demarches),rt=lst(rm.events);
@@ -232,6 +234,14 @@ function applyAjout(a){
  const dem=od.filter(x=>!nd.some(y=>y.k===x.k)).concat(nd),ev=oe.concat(ne.filter(e=>!oe.some(x=>x.ym===e.ym&&x.txt===e.txt)));
  const ty=a.types||{};dem.forEach((x,i)=>{const t=Object.hasOwn(ty,x.k)&&ty[x.k];if(typeof t==='string'&&Object.hasOwn(TYPES,t))dem[i]=Object.assign({},x,{type:t})});
  S.cfg.perso=Object.assign({},cur,chk,{demarches:dem.slice(0,80),events:ev.slice(0,80)});
+ const mk=(cur.masquer||[]).concat(rk.filter(k=>FREE.concat(INFO).some(f=>f.k===k))).filter((k,i,L)=>L.indexOf(k)===i&&!nd.some(y=>y.k===k));
+ if(mk.length)S.cfg.perso.masquer=mk;else delete S.cfg.perso.masquer;
+ if(a.cfg&&typeof a.cfg==='object'){
+  const c=S.cfg,raw=clone(c);AJOUT_CFG.forEach(k=>{if(k in a.cfg)raw[k]=a.cfg[k]});
+  Object.assign(raw.cats,a.cfg.cats);Object.assign(raw.pots,a.cfg.pots);
+  if(a.enveloppes&&Math.abs(envTotal(raw)-a.enveloppes.total)>0.5)Object.assign(raw.pots,a.enveloppes.defaut);
+  const n=mergeCfg(raw);AJOUT_CFG.concat('cats','pots','cible').forEach(k=>{c[k]=n[k]});
+ }
  saveCfg();
  return {dem:nd.length,ev:ne.length,ret:od0.length-od.length};
 }
